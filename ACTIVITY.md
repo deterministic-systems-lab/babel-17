@@ -3763,17 +3763,22 @@ WP11's pool, in Phase 2, grows from vericoding's Dafny tasks, as D123 orders. 17
   - **A bound holds at its edge,** on a size measure the write-up names, not just on one key's draws.
   - **Check 6's candidates,** counted on the 82 tasks `gym/pool.py` checks: every one has some, and none needs more than 126 defs.
   - **Confirmed by running it:** `(return 0)` verifies against `lcm_int`'s spec, every goal proved under D23's seeds.
-- **Codex's review** (`gpt-5.6-sol`), told not to read the secret, recounted every count from vericoding's repository. It found 14 problems, all fixed:
-  - the order's measure, a share of the models run, since Verina's tasks had eight;
+- **Codex's review** (`gpt-5.6-sol`), told not to read the secret, recounted every count from vericoding's repository. It found 25 problems. 22 are fixed:
+  - the order's measure, a share of the models run, since Verina's tasks had eight, and the first 50's sources, which only that measure gives;
   - shortest first's count on the 403;
   - the batch's "9 of the 19" weak specs, which is 9 of the 17 added and `counting_bits`;
-  - a trivial def's reward, 0.80 and 0.90 only where its clauses are decided;
-  - check 6's cap, its outcome on a type with no candidate, the spec's literals as candidates, that it excludes a task whose intent allows a trivial answer, and that it's a search, not a proof;
-  - rule 1's operational form and the statement a name stands for;
+  - a trivial def's reward, 0.80, and 0.90 only where its clauses are decided;
+  - check 6: its cap, its outcome where a type has no candidate, tuples and constructors with fields, the spec's literals, slices, that it excludes a task whose intent allows a trivial answer, and that it's a search, not a proof;
+  - the alternative of more mutants, whose reasons were wrong;
+  - rule 1's operational form, the statement a name stands for, `ALLOWED` listing only survivors, and that the B17 and Dafny tasks then differ;
   - a bound's size measure and its edge, and that the four values were measured on draws only;
-  - the batch rule and the replacement of skipped tasks;
-  - the strengthened spec's new hash;
-  - the commit in full.
+  - the batch rule, skipped tasks replaced, what replaces D123's holding out a task that poses a test-set problem, and the commit in full;
+  - the strengthened spec's new hash, and an independent review rather than one named model.
+
+  3 are kept:
+  - the first batch's Dafny sources stay in `gym/tasks/vericoding/`, where the harness reads them;
+  - whether two tasks pose the same problem stays a reviewer's judgment, recorded in the write-up, as `split.json`'s table is;
+  - the counts stay among D127's reasons, as D126's do.
 - **Updated:** DECISIONS (D127) and the roadmap's decisions waiting.
 - **Not changed:** the code, the ports and the records, until D127 is accepted.
 - **Interfaces touched:** none.
