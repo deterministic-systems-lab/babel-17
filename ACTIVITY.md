@@ -3779,6 +3779,7 @@ WP11's pool, in Phase 2, grows from vericoding's Dafny tasks, as D123 orders. 17
   - the first batch's Dafny sources stay in `gym/tasks/vericoding/`, where the harness reads them;
   - whether two tasks pose the same problem stays a reviewer's judgment, recorded in the write-up, as `split.json`'s table is;
   - the counts stay among D127's reasons, as D126's do.
+- **Codex's re-check** found 6 more, all fixed: a trivial def's 0.90, which needs it right on every held-out input; two lines here and one in the roadmap that the revision left behind; check 6's literals, counted once each; data types inside a tuple inside a field, which needed the shallow rule at any depth; and the first 50's sources, which hold only before any task is skipped.
 - **Updated:** DECISIONS (D127) and the roadmap's decisions waiting.
 - **Not changed:** the code, the ports and the records, until D127 is accepted.
 - **Interfaces touched:** none.
