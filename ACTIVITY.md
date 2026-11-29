@@ -3694,7 +3694,7 @@ WP11's pool, in Phase 2. With D126 merged, 12 more of AlgoVeri's problems are po
 WP11's pool, in Phase 2, grows from vericoding's Dafny tasks, as D123 orders. 17 ports are in `gym/pool/vericoding/`, each a B17-1 module in a file named by its vericoding ID, with a reference def that verifies. D123's entry checks have run on them under the secret, with the results in `gym/pool.jsonl`. 9 enter: 8 to train on, and 1 that the split's slice holds out. The pool has 28 tasks from 47 ports, 23 to train on and 5 held out.
 
 - **Which tasks:** the harness's 17 vericoding problems that pose no test problem, posed by 22 of its tasks. Three aren't ported: `DD0172` is `DD0170` under another name, `DH0038` is `DH0030`, and `DD0378` is `DD0469` without its `requires`. Of the other 19, 17 are added and 2 set aside, below.
-- **Weak specs:** 9 of the 19 say less than their intent, the description vericoding gives or, for the five with none or only "Process input.", the method's name. A constant, an empty result or the input itself meets 8 of them, and any trade's profit meets `max_profit`. On 4 of them, the Dafny that verified, by one or two of the nine 2025 models vericoding ran, returns that answer: `LcmInt` and `BubbleSort` return 0, `strange_sort_list_helper` its input unsorted, and `maximum` k copies of its first element. The ports keep these specs as written. Their reference defs do what the intent says, so check 4 can show the gap: a mutant that verifies and answers differently is an answer the spec allows and its intent doesn't. A trivial reference would pass check 4 without testing the spec, which the first batch's rotations ruled out.
+- **Weak specs:** 9 of the 17 added say less than their intent, as does set-aside `counting_bits`, which leaves element 0 free (corrected 2026-11-29 from "9 of the 19", from Codex's review of D127). The intent is the description vericoding gives or, for the five with none or only "Process input.", the method's name. A constant, an empty result or the input itself meets 8 of them, and any trade's profit meets `max_profit`. On 4 of them, the Dafny that verified, by one or two of the nine 2025 models vericoding ran, returns that answer: `LcmInt` and `BubbleSort` return 0, `strange_sort_list_helper` its input unsorted, and `maximum` k copies of its first element. The ports keep these specs as written. Their reference defs do what the intent says, so check 4 can show the gap: a mutant that verifies and answers differently is an answer the spec allows and its intent doesn't. A trivial reference would pass check 4 without testing the spec, which the first batch's rotations ruled out.
 - **How:** five agents ported them, each in its own worktree, told not to read the secret, with D123's checks run under a made-up key. Each wrote the spec with a plain reference first and ran checks 1, 2 and 5, writing a proof only where those passed. The checks under the secret agree with the made-up key's on every port.
 - **They enter:**
 
@@ -3755,12 +3755,25 @@ WP11's pool, in Phase 2, grows from vericoding's Dafny tasks, as D123 orders. 17
   - **The filter:** 952 of the 2,334 Dafny tasks have one method, no QA issue and only types B17-0 has.
   - **Statements:** 435 of the 952 come from APPS, HumanEval and Verina, every one with a problem statement. Of the other 517, 161 have one.
   - **Solved, and not already in the harness:** 403 of the 435 were solved by at least one of vericoding's nine models and aren't among the harness's 28.
-  - **The order:** fewest models solving first, then the shorter spec, then the ID.
-  - **The first 50 in that order:** 23 from Verina, 19 from HumanEval and 8 from APPS, none solved by more than 5 of the 9.
+  - **The order:** the lowest share of the models run that solved the task first, then the shorter spec, then the ID. vericoding ran nine models on APPS's and HumanEval's tasks and eight on Verina's.
+  - **The first 50 in that order:** 23 from Verina, 19 from HumanEval and 8 from APPS, none solved by more than five ninths of the models run on it.
 - **Settled in drafting:**
-  - **Hardest first, not shortest first,** as first suggested to the owner. Shortest first takes 43 of the first 50 from Verina, the shortest of whose specs say as little as `SemiOrderedPermutation`'s `result >= 0`.
+  - **Hardest first, not shortest first,** as first suggested to the owner. Shortest first takes 44 of the first 50 from Verina, the shortest of whose specs say as little as `SemiOrderedPermutation`'s `result >= 0`.
   - **Check 6 as its own check, not as more mutants:** a constant that verifies is never an answer a task means to allow, so it shouldn't be one `ALLOWED` could list.
-  - **A bound holds on the largest input it admits,** not just on one key's draws.
+  - **A bound holds at its edge,** on a size measure the write-up names, not just on one key's draws.
+  - **Check 6's candidates,** counted on the 82 tasks `gym/pool.py` checks: every one has some, and none needs more than 126 defs.
+  - **Confirmed by running it:** `(return 0)` verifies against `lcm_int`'s spec, every goal proved under D23's seeds.
+- **Codex's review** (`gpt-5.6-sol`), told not to read the secret, recounted every count from vericoding's repository. It found 14 problems, all fixed:
+  - the order's measure, a share of the models run, since Verina's tasks had eight;
+  - shortest first's count on the 403;
+  - the batch's "9 of the 19" weak specs, which is 9 of the 17 added and `counting_bits`;
+  - a trivial def's reward, 0.80 and 0.90 only where its clauses are decided;
+  - check 6's cap, its outcome on a type with no candidate, the spec's literals as candidates, that it excludes a task whose intent allows a trivial answer, and that it's a search, not a proof;
+  - rule 1's operational form and the statement a name stands for;
+  - a bound's size measure and its edge, and that the four values were measured on draws only;
+  - the batch rule and the replacement of skipped tasks;
+  - the strengthened spec's new hash;
+  - the commit in full.
 - **Updated:** DECISIONS (D127) and the roadmap's decisions waiting.
 - **Not changed:** the code, the ports and the records, until D127 is accepted.
 - **Interfaces touched:** none.
