@@ -3744,3 +3744,23 @@ WP11's pool, in Phase 2, grows from vericoding's Dafny tasks, as D123 orders. 17
 - **For the owner:** what to do with weak specs, whether to leave them out, strengthen them from their intent as D123 has FVAPPS's ports do, or admit them with their survivors listed as allowed; `lcm_int`, which enters with one; and bounds on `counting_bits`' and `modp`'s n. They're in the roadmap's decisions waiting.
 - **Updated:** `gym/pool/vericoding/`, `gym/pool.jsonl`; the README's status and WP11 row; the roadmap's recent work, decisions waiting, critical path and Phase 2.
 - **Interfaces touched:** none.
+
+## 2026-11-29 · D127 proposed: how the pool grows
+- **What:** the owner asked for a draft of the decision the vericoding batch's waiting items need. D127 has four rules:
+  1. a port strengthens a weak spec from its problem's intent, until checks 4 and 6 pass;
+  2. a sixth entry check fails a spec that a constant answer meets;
+  3. vericoding's next tasks are chosen and ordered by a stated rule;
+  4. a port may bound an input's size where check 5 needs it.
+- **Counted for it** at vericoding's commit 387cd6999679, with `gym/import_vericoding.py`'s filter:
+  - **The filter:** 952 of the 2,334 Dafny tasks have one method, no QA issue and only types B17-0 has.
+  - **Statements:** 435 of the 952 come from APPS, HumanEval and Verina, every one with a problem statement. Of the other 517, 161 have one.
+  - **Solved, and not already in the harness:** 403 of the 435 were solved by at least one of vericoding's nine models and aren't among the harness's 28.
+  - **The order:** fewest models solving first, then the shorter spec, then the ID.
+  - **The first 50 in that order:** 23 from Verina, 19 from HumanEval and 8 from APPS, none solved by more than 5 of the 9.
+- **Settled in drafting:**
+  - **Hardest first, not shortest first,** as first suggested to the owner. Shortest first takes 43 of the first 50 from Verina, the shortest of whose specs say as little as `SemiOrderedPermutation`'s `result >= 0`.
+  - **Check 6 as its own check, not as more mutants:** a constant that verifies is never an answer a task means to allow, so it shouldn't be one `ALLOWED` could list.
+  - **A bound holds on the largest input it admits,** not just on one key's draws.
+- **Updated:** DECISIONS (D127) and the roadmap's decisions waiting.
+- **Not changed:** the code, the ports and the records, until D127 is accepted.
+- **Interfaces touched:** none.
