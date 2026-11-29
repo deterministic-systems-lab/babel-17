@@ -2098,17 +2098,17 @@ D1–D11 come from the design spec, *MFL: A Machine-First Language — Design Sp
      - **A strengthened spec has a new hash,** so its held-out inputs and its record in `gym/pool.jsonl` are new too (D123). No reward has been recorded on a pool task yet.
   2. **A sixth entry check: no trivial answer meets the spec.**
      - **What it tries:** defs of the posed spec whose body is one `return`, of one candidate for each result. A result type's candidates are:
-       - for an `i64`: 0, 1, −1, and each integer literal in the posed spec;
+       - for an `i64`: 0, 1, −1, and each other integer literal in the posed spec, each value once;
        - for a `bool`: `true` and `false`;
        - for a vector: `(vec-new)`;
        - for a tuple: each combination of its fields' candidates;
-       - for a data type: each constructor that takes no fields. A constructor with fields is applied to each combination of its fields' candidates, where a field of a data type gets only that type's field-less constructors and the parameters;
+       - for a data type: each constructor that takes no fields. A constructor with fields is applied to each combination of its fields' candidates. Inside a constructor's fields, at any depth, as in a tuple that is a field, a data type gets only its field-less constructors and the parameters of its type, so the candidates are finite;
        - for any type: each parameter of that type. A slice can't be a result, so a slice parameter is never a candidate.
      - **Which defs:** every combination of the results' candidates, in the order listed and in the results' order, up to 1,024 defs. A def that fails tier 0, such as one returning the same vector twice, isn't counted.
      - **It fails** when any of those defs verifies under D23's seeds, and the failure is recorded with the def.
      - **It also fails** when a result type has no candidate or the combinations pass 1,024, so a task whose check 6 is incomplete doesn't enter. Every task `gym/pool.py` checks today has candidates, and none needs more than 126 defs. `segmenttree_modify` needs the most.
      - **A trivial answer the intent allows still fails it:** a task that a constant or a parameter meets pays its top tiers for no work.
-     - **It tests what the reward pays.** A trivial def that verifies earns 0.80, and 0.90 wherever the interpreter decides the spec's clauses on its output, as on `lcm_int`. A trivial def the verifier can't prove earns no more than its parts do.
+     - **It tests what the reward pays.** A trivial def that verifies reaches the 0.80 tier, and the 0.90 tier when its checked run is right on every held-out input, as `(return 0)`'s is on `lcm_int`. A trivial def the verifier can't prove earns no more than its parts do.
      - **It's a finite search, not a proof:** an `i64` answer of 2 that the spec doesn't mention passes it. Review covers what it misses.
      - **It needs no reference def,** so it runs whatever the other checks find, as they do. It runs on every task `gym/pool.py` checks, the 35 ports included, and their results are recorded.
   3. **Vericoding's next tasks, in order:**
@@ -2146,7 +2146,7 @@ D1–D11 come from the design spec, *MFL: A Machine-First Language — Design Sp
   - **Leaving weak specs out** loses about half of what's ported: 9 of the first batch's 17 ports.
   - **Admitting them with their survivors allowed** would train on specs that a trivial answer beats.
   - **Strengthening is D123's rule for FVAPPS,** and a pool spec is the task, so it needn't say what its source says (D123).
-  - **Hardest first:** these are the tasks off-the-shelf models fail most, by the measure the importer already uses. The first 50 come 23 from Verina, 19 from HumanEval and 8 from APPS, none solved by more than five ninths of the models run on it. Taking the shortest specs first would draw 44 of the first 50 from Verina, and the shortest Verina specs say as little as `SemiOrderedPermutation`'s, which is only `result >= 0`.
+  - **Hardest first:** these are the tasks off-the-shelf models fail most, by the measure the importer already uses. Before any task is skipped, the first 50 come 23 from Verina, 19 from HumanEval and 8 from APPS, none solved by more than five ninths of the models run on it. Taking the shortest specs first would draw 44 of the first 50 from Verina, and the shortest Verina specs say as little as `SemiOrderedPermutation`'s, which is only `result >= 0`.
   - **A bound checked at its edge,** not on the draws: D88's draws change with the key, so a bound measured on one key's draws could fail on another's.
 - **Alternatives:**
   - **Check 6 as more mutants:** a mutation that replaces the def's body with a trivial answer would let check 4 show `lcm_int`. But it would run only once a reference verifies, and would show a trivial answer only where it differs on the tests' inputs. A def that only calls a helper, as `lca`'s does, would then pass check 4's "at least one mutant" with none of its own code tested. And the mutant counts D121's workbench reports would change.

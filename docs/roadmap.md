@@ -228,7 +228,7 @@ All three items held, so Phase 1 began on 2026-10-28. Two pieces of Phase 0 that
 - **D127, proposed:** how the pool grows from here.
   - A weak spec is strengthened from its problem's intent.
   - A sixth entry check fails a spec that a constant answer meets.
-  - Vericoding's next 403 candidates come in batches of about 50, hardest first.
+  - Vericoding's next 403 candidates come in batches of 50, hardest first.
   - A port may bound an input's size where check 5 needs it, with values for the five ports waiting on one.
 - **From the pool's first ports** ([above](#recent-and-current-work)):
   - **Bounds on three specs:** `trial_division_naive` enters with n at most 100,000, and `sieve_method` with n at most 500, ranges their Dafny specs don't have. Without them, check 5 runs out of steps deciding `is_prime`. `segmenttree_build` takes any range, and on 17 of 25 held-out inputs building the tree runs out of steps. D127, proposed, sets these bounds, and `segmenttree_build`'s once it's measured.

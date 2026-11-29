@@ -3747,7 +3747,7 @@ WP11's pool, in Phase 2, grows from vericoding's Dafny tasks, as D123 orders. 17
 
 ## 2026-11-29 · D127 proposed: how the pool grows
 - **What:** the owner asked for a draft of the decision the vericoding batch's waiting items need. D127 has four rules:
-  1. a port strengthens a weak spec from its problem's intent, until checks 4 and 6 pass;
+  1. a port strengthens a weak spec from its problem's intent, with checks 4 and 6 as evidence, not proof;
   2. a sixth entry check fails a spec that a constant answer meets;
   3. vericoding's next tasks are chosen and ordered by a stated rule;
   4. a port may bound an input's size where check 5 needs it.
@@ -3756,12 +3756,12 @@ WP11's pool, in Phase 2, grows from vericoding's Dafny tasks, as D123 orders. 17
   - **Statements:** 435 of the 952 come from APPS, HumanEval and Verina, every one with a problem statement. Of the other 517, 161 have one.
   - **Solved, and not already in the harness:** 403 of the 435 were solved by at least one of vericoding's nine models and aren't among the harness's 28.
   - **The order:** the lowest share of the models run that solved the task first, then the shorter spec, then the ID. vericoding ran nine models on APPS's and HumanEval's tasks and eight on Verina's.
-  - **The first 50 in that order:** 23 from Verina, 19 from HumanEval and 8 from APPS, none solved by more than five ninths of the models run on it.
+  - **The first 50 in that order, before any is skipped:** 23 from Verina, 19 from HumanEval and 8 from APPS, none solved by more than five ninths of the models run on it.
 - **Settled in drafting:**
   - **Hardest first, not shortest first,** as first suggested to the owner. Shortest first takes 44 of the first 50 from Verina, the shortest of whose specs say as little as `SemiOrderedPermutation`'s `result >= 0`.
-  - **Check 6 as its own check, not as more mutants:** a constant that verifies is never an answer a task means to allow, so it shouldn't be one `ALLOWED` could list.
+  - **Check 6 as its own check, not as more mutants:** it needs no reference def, and a task that a trivial answer meets is out whatever its intent allows, so no `ALLOWED` entry should excuse one.
   - **A bound holds at its edge,** on a size measure the write-up names, not just on one key's draws.
-  - **Check 6's candidates,** counted on the 82 tasks `gym/pool.py` checks: every one has some, and none needs more than 126 defs.
+  - **Check 6's candidates,** counted on the 82 tasks `gym/pool.py` checks, each value once: every one has some, and none needs more than 126 defs.
   - **Confirmed by running it:** `(return 0)` verifies against `lcm_int`'s spec, every goal proved under D23's seeds.
 - **Codex's review** (`gpt-5.6-sol`), told not to read the secret, recounted every count from vericoding's repository. It found 25 problems. 22 are fixed:
   - the order's measure, a share of the models run, since Verina's tasks had eight, and the first 50's sources, which only that measure gives;
