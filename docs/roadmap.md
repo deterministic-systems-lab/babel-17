@@ -241,7 +241,7 @@ All three items held, so Phase 1 began on 2026-10-28. Two pieces of Phase 0 that
 - **One optional run:** more rounds for Codex on `dijkstra`, `bellman_ford` and `prim`, which wouldn't be a fair count against Dafny.
 - **From D124's rerun, a test of why Claude's first replies on the graph tasks changed:** their round 1 under Claude Code 2.1.309 and 2.1.311, with more samples. It needs the older CLI installed again.
 
-D79–D101 were accepted on 2026-10-28, D102–D108, D110 and D111 on 2026-10-29, D109, D112 and D113 on 2026-10-30, D114 on 2026-11-02, D115, D116 and D117 on 2026-11-03, D118 on 2026-11-04, D5, D7, D119, D120 and D121 on 2026-11-05, D122 and D123 on 2026-11-09, D124 on 2026-11-20, D125 on 2026-11-23, and D126 on 2026-11-24. D2–D4, D6 and D8–D10, carried over from the design spec, are still Proposed.
+D79–D101 were accepted on 2026-10-28, D102–D108, D110 and D111 on 2026-10-29, D109, D112 and D113 on 2026-10-30, D114 on 2026-11-02, D115, D116 and D117 on 2026-11-03, D118 on 2026-11-04, D5, D7, D119, D120 and D121 on 2026-11-05, D122 and D123 on 2026-11-09, D124 on 2026-11-20, D125 on 2026-11-23, D126 on 2026-11-24, and D127 on 2026-12-02. D2–D4, D6 and D8–D10, carried over from the design spec, are still Proposed.
 
 ### Next on the critical path
 1. **M3's B17-1 track (D112),** now that B17-1 is frozen. It starts with the 10 AlgoVeri ports in `suite/b17-1/accept/`, harder than the seed tasks even in Dafny, and adds WP10's further ports as they come. 50 of the 64 AlgoVeri tasks D79 surveyed need B17-1's tuples or data types. In order:

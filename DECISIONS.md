@@ -1813,7 +1813,7 @@ D1–D11 come from the design spec, *MFL: A Machine-First Language — Design Sp
   - **Keep the done-when, with WP10 in progress:** WP11 then waits on ports nothing uses.
 - **Touches:** D21; D31; D64; D65; D112; WP10; WP11; WP17; `docs/roadmap.md`; `README.md`.
 
-## D123 · WP11's scope: its reward, entry checks, held-out split and baseline · Accepted (amends D21's reason for WP11's edge on WP7)
+## D123 · WP11's scope: its reward, entry checks, held-out split and baseline · Accepted (amends D21's reason for WP11's edge on WP7; amended by D127)
 - **Date:** 2026-11-09
 - **Decision:** WP11 builds the training environment on WP17's harness in `gym/` (D28).
   - **What it doesn't do:** it trains no model, since that needs open weights and training compute (D13), which the owner's choices settle. And it ports no tasks: growing the pool is Phase 2's work, as WP10's further ports are (D122).
@@ -2085,7 +2085,7 @@ D1–D11 come from the design spec, *MFL: A Machine-First Language — Design Sp
   - **Not covered:** the 5 problems above, and vericoding's 17, whose specs this decision hasn't checked.
 - **Touches:** D58; D59; D68; D88; D102; D123; D125; WP11; WP15; `docs/b17-1.md` status, §8 and §14; `b17c/interp.py`, `b17c/test_interp.py`; `gym/pool/algoveri/`, `gym/pool.jsonl`.
 
-## D127 · Pool specs say what their problems mean, no trivial answer meets one, and vericoding's next tasks come hardest first · Proposed (amends D123)
+## D127 · Pool specs say what their problems mean, no trivial answer meets one, and vericoding's next tasks come hardest first · Accepted (amends D123)
 - **Date:** 2026-11-29
 - **Decision:** four rules for growing WP11's pool, from what its first vericoding batch showed. 9 of its 17 ports' specs are met by an answer their intent rules out, and so is the spec of `counting_bits`, which was set aside. 8 of the 9 failed check 4. `lcm_int` entered, since none of its mutants gives a different answer.
   1. **A port strengthens a weak spec from its problem's intent,** as D123 already has FVAPPS's ports do.
