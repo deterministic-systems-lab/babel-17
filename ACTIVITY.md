@@ -3789,9 +3789,9 @@ WP11's pool, in Phase 2, grows from vericoding's Dafny tasks, as D123 orders. 17
 The owner accepted D127. Its four rules are built, and 12 more tasks enter the pool, so it has 40 tasks from 50 ports: 33 to train on and 7 held out. Vericoding's 19 ports all enter but `bubble_sort`, and AlgoVeri's 31 enter 22.
 
 - **Check 6** is in `gym/pool.py`: defs of the posed spec whose body returns one trivial candidate per result, tried in D127's order until one verifies.
-  - **On the 35 ports and the 36 pool ports no rule changed,** it passes on every one, so the 35 still enter 17. Each def takes about 1.5 seconds to verify. The most tried is 216, on `segmenttree_build`, whose bound adds a literal.
+  - **On the 35 ports and 36 of the pool's,** those no rule changed but `bubble_sort`, it passes on every one, so the 35 still enter 17. Each def takes about 1.5 seconds to verify. The most tried is 216, on `segmenttree_build`, whose bound adds a literal.
   - **It fails** `lcm_int` as first ported, on `(return 0)`, `partition_evens_odds` as first ported, on two empty vectors, and `bubble_sort`, on `(return 0)`.
-  - **`gym/test_pool.py`** checks it on those three made-up and real cases, and on two results with 42 candidates each, which pass 1,024 defs and so fail it as incomplete. The made-up tasks it already had are met by `(return x)`, so they now fail check 6 too.
+  - **`gym/test_pool.py`** checks that it fails `lcm_int`'s spec as first ported and passes its strengthened port. It also checks that two results with 42 candidates each, past 1,024 defs, fail it as incomplete. The made-up tasks it already had are met by `(return x)`, so they now fail check 6 too.
 - **Strengthened under rule 1,** each from the intent shown, every one entering under the secret:
 
   | Port | Intent | What the spec now says too | Goals |
@@ -3808,7 +3808,7 @@ The owner accepted D127. Its four rules are built, and 12 more tasks enter the p
 
   - **`argsort`** has one survivor whose output differs, which orders tied elements' indices the other way. A sort that isn't stable may, so it's listed in `ALLOWED`.
   - **`partition_evens_odds`** follows the whole statement, which keeps each list in the input's order. The `.dfy` holds only its first sentence, as the importer writes it. Its "Assume there are no duplicates" isn't a `requires`, since the answer is the same either way.
-  - **`lcm_int`'s** clause through a posed `gcd` costs check 5 about Euclid's depth: 2,290 steps on two consecutive Fibonacci numbers near 10^9. A reviewer's argument that it allows only the least common multiple is in D127's build notes above.
+  - **`lcm_int`'s** clause through a posed `gcd` costs check 5 about Euclid's depth: 2,290 steps on two consecutive Fibonacci numbers near 10^9. It allows only the least common multiple. With g = gcd(|a|, |b|), it fixes the result at |a||b|/g, which both a and b divide. Writing |a| = g·a′ and |b| = g·b′, any positive common multiple is g·a′·t with b′ dividing t, so it is at least that.
 - **Not strengthened:** `bubble_sort`. Its intent is a link to a StackOverflow question about proving bubble sort's time complexity, which the agent couldn't fetch. It doesn't say whether n counts swaps, which equal the inversions, or comparisons, and for [1, 2, 3] they give 0 and 3. It stays out on checks 4 and 6 and is in the roadmap's decisions waiting.
 - **Bounded under rule 4,** each edge measured on the reference's checked run as check 5 runs it, the steps read from the interpreter:
 
