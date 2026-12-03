@@ -1,0 +1,41 @@
+(module can_arrange
+  (header
+    (purpose "Return the largest index of an element of an array of distinct integers that is smaller than the element immediately before it, or -1 if there is none.")
+    (invariants "The result is -1 or an index in (0, len arr). If -1, every element is at least the one before it. Otherwise the element at the result is smaller than the one before it, and every later element is at least the one before it.")
+    (failures "None."))
+  (ghost-fn valid_input ((arr (seq int))) bool
+    (body (forall ((i int) (j int)) (=> (and (and (<= 0 i) (< i j)) (< j (len arr))) (!= (idx arr i) (idx arr j))))))
+  (ghost-fn has_decrease_at ((arr (seq int)) (i int)) bool
+    (body (and (and (<= 1 i) (< i (len arr))) (< (idx arr i) (idx arr (- i 1))))))
+  (ghost-fn is_largest_decrease_index ((arr (seq int)) (result int)) bool
+    (body (and (has_decrease_at arr result)
+               (forall ((j int)) (=> (and (< result j) (< j (len arr))) (>= (idx arr j) (idx arr (- j 1))))))))
+  (ghost-fn is_non_decreasing ((arr (seq int))) bool
+    (body (forall ((i int)) (=> (and (<= 1 i) (< i (len arr))) (>= (idx arr i) (idx arr (- i 1)))))))
+  (spec can_arrange
+    (params (arr (ref (slice i64))))
+    (returns (result i64))
+    (requires (valid_input arr))
+    (ensures
+      (or (== result -1) (and (< 0 result) (< result (len arr))))
+      (=> (== result -1) (is_non_decreasing arr))
+      (=> (!= result -1) (is_largest_decrease_index arr result))
+      (=> (!= result -1) (exists ((i int)) (has_decrease_at arr i))))
+    (effects))
+  (def can_arrange
+    (body
+      (if (<= (len arr) 1) (return -1) (block))
+      (let-mut i i64 (- (len arr) 1))
+      (while (>= i 1)
+        (invariant (and (<= 0 i) (< i (len arr))))
+        (invariant (forall ((j int)) (=> (and (< i j) (< j (len arr))) (>= (idx arr j) (idx arr (- j 1))))))
+        (decreases i)
+        (if (< (idx arr i) (idx arr (- i 1)))
+          (block
+            (assert (has_decrease_at arr i))
+            (assert (is_largest_decrease_index arr i))
+            (return i))
+          (block))
+        (set i (- i 1)))
+      (assert (is_non_decreasing arr))
+      (return -1))))

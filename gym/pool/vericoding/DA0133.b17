@@ -1,0 +1,49 @@
+(module solve
+  (header
+    (purpose "Return the n-th element, counting from 1, of the infinite sequence made of the blocks [1], [1, 2], [1, 2, 3], ...: 1, 1, 2, 1, 2, 3, 1, 2, 3, 4, ...")
+    (invariants "The result is between 1 and n. For the m with triangular_number(m) < n <= triangular_number(m + 1), where triangular_number(m) = m(m + 1) / 2 is the length of the first m blocks, the n-th element is in block m + 1, and the result is n - triangular_number(m).")
+    (failures "None. The precondition bounds n by 800000."))
+  (ghost-fn triangular_number ((m int)) int
+    (requires (>= m 0))
+    (body (/ (* m (+ m 1)) 2)))
+  (ghost-fn valid_input ((n int)) bool
+    (body (>= n 1)))
+  (ghost-fn valid_result ((n int) (result int)) bool
+    (requires (valid_input n))
+    (body (and (>= result 1) (<= result n))))
+  (spec solve
+    (params (n i64))
+    (returns (result i64))
+    (requires (valid_input n) (<= n 800000))
+    (ensures
+      (valid_result n result)
+      (exists ((m int))
+        (and (and (<= 0 m) (< m n))
+          (and (and (< (triangular_number m) n) (<= n (triangular_number (+ m 1))))
+            (== result (- n (triangular_number m)))))))
+    (effects))
+  (lemma tri_step (params (m int))
+    (requires (>= m 0))
+    (ensures (== (triangular_number (+ m 1)) (+ (triangular_number m) (+ m 1))) (>= (triangular_number m) m))
+    (body
+      (assert (== (* (+ m 1) (+ m 2)) (+ (* m (+ m 1)) (* 2 (+ m 1)))))
+      (assert (>= (* m (+ m 1)) (* 2 m)))))
+  (def solve
+    (body
+      (let-mut rem i64 n)
+      (let-mut b i64 1)
+      (assert (== (triangular_number 0) 0))
+      (while (> rem b)
+        (invariant (and (<= 1 b) (<= 1 rem)))
+        (invariant (<= b n))
+        (invariant (== (+ (triangular_number (- b 1)) rem) n))
+        (decreases rem)
+        (call tri_step (- b 1))
+        (call tri_step b)
+        (set rem (- rem b))
+        (set b (+ b 1)))
+      (call tri_step (- b 1))
+      (assert (and (and (<= 0 (- b 1)) (< (- b 1) n))
+        (and (and (< (triangular_number (- b 1)) n) (<= n (triangular_number b)))
+          (== rem (- n (triangular_number (- b 1)))))))
+      (return rem))))

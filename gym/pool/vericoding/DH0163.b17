@@ -1,0 +1,25 @@
+(module generate_integers
+  (header
+    (purpose "Return the even digits 2, 4, 6 and 8 that lie between a and b, inclusive, in ascending order, whichever of a and b is larger.")
+    (invariants "Every element is one of 2, 4, 6 and 8, each element is less than the next, every element lies between a and b, and each of 2, 4, 6 and 8 that lies between a and b is in the result.")
+    (failures "None. Allocation failure aborts."))
+  (spec generate_integers
+    (params (a i64) (b i64))
+    (returns (result (vec i64)))
+    (ensures
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len result))) (contains (iset-lit 2 4 6 8) (idx result i))))
+      (forall ((i int)) (=> (and (<= 0 i) (< i (- (len result) 1))) (< (idx result i) (idx result (+ i 1)))))
+      (forall ((x int)) (=> (contains result x) (or (and (>= x a) (<= x b)) (and (>= x b) (<= x a)))))
+      (forall ((x int)) (=> (and (contains (iset-lit 2 4 6 8) x) (or (and (>= x a) (<= x b)) (and (>= x b) (<= x a))))
+        (contains result x))))
+    (effects alloc))
+  (def generate_integers
+    (body
+      (let lo i64 (if (<= a b) a b))
+      (let hi i64 (if (<= a b) b a))
+      (let-mut r (vec i64) (vec-new))
+      (if (and (<= lo 2) (<= 2 hi)) (push r 2) (block))
+      (if (and (<= lo 4) (<= 4 hi)) (push r 4) (block))
+      (if (and (<= lo 6) (<= 6 hi)) (push r 6) (block))
+      (if (and (<= lo 8) (<= 8 hi)) (push r 8) (block))
+      (return r))))

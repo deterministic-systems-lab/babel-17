@@ -1,0 +1,71 @@
+(module remove_duplicates
+  (header
+    (purpose "From a list of integers, remove every element that occurs more than once, keeping the remaining elements in their order in the input.")
+    (invariants "The result is singles(a, a): the elements of a that occur exactly once in a, in a's order. So every element of the result occurs exactly once in a, and an element of a is in the result exactly when it occurs once in a.")
+    (failures "None. Allocation failure aborts."))
+  (ghost-fn count_rec ((a (seq int)) (x int)) int
+    (decreases (len a))
+    (body (if (== (len a) 0) 0 (+ (count_rec (drop a 1) x) (if (== (idx a 0) x) 1 0)))))
+  (ghost-fn singles ((s (seq int)) (a (seq int))) (seq int)
+    (decreases (len s))
+    (body
+      (if (== (len s) 0)
+        (seq-lit)
+        (if (== (count_rec a (last s)) 1)
+          (concat (singles (take s (- (len s) 1)) a) (seq-lit (last s)))
+          (singles (take s (- (len s) 1)) a)))))
+  (spec remove_duplicates
+    (params (a (ref (slice i64))))
+    (returns (result (vec i64)))
+    (requires (forall ((i int)) (=> (and (<= 0 i) (< i (len a))) (>= (count_rec a (idx a i)) 1))))
+    (ensures
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len result))) (== (count_rec a (idx result i)) 1)))
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len a))) (== (contains result (idx a i)) (== (count_rec a (idx a i)) 1))))
+      (== result (singles a a)))
+    (effects alloc))
+  (spec count_of
+    (params (a (ref (slice i64))) (x i64))
+    (returns (c i64))
+    (ensures (== c (count_rec a x)))
+    (effects))
+  (def count_of
+    (body
+      (let-mut c i64 0)
+      (let-mut k i64 (len a))
+      (while (> k 0)
+        (invariant (and (<= 0 k) (<= k (len a))))
+        (invariant (and (<= 0 c) (<= c (- (len a) k))))
+        (invariant (== c (count_rec (drop a k) x)))
+        (decreases k)
+        (assert (== (drop (drop a (- k 1)) 1) (drop a k)))
+        (if (== (idx a (- k 1)) x) (set c (+ c 1)) (block))
+        (set k (- k 1)))
+      (assert (== (drop a 0) a))
+      (return c)))
+  (lemma singles_contains (params (s (seq int)) (a (seq int)) (x int))
+    (ensures (== (contains (singles s a) x) (and (contains s x) (== (count_rec a x) 1))))
+    (decreases (len s))
+    (body
+      (if (> (len s) 0)
+        (block
+          (call singles_contains (take s (- (len s) 1)) a x)
+          (assert (== s (concat (take s (- (len s) 1)) (seq-lit (last s))))))
+        (block))))
+  (def remove_duplicates
+    (body
+      (let-mut r (vec i64) (vec-new))
+      (let-mut i i64 0)
+      (while (< i (len a))
+        (invariant (and (<= 0 i) (<= i (len a))))
+        (invariant (<= (len r) i))
+        (invariant (== r (singles (take a i) a)))
+        (decreases (- (len a) i))
+        (let x i64 (idx a i))
+        (let ((c i64)) (call count_of a x))
+        (assert (== (last (take a (+ i 1))) x))
+        (assert (== (take (take a (+ i 1)) i) (take a i)))
+        (if (== c 1) (push r x) (block))
+        (set i (+ i 1)))
+      (assert (== (take a i) a))
+      (forall ((y int)) (call singles_contains a a y))
+      (return r))))

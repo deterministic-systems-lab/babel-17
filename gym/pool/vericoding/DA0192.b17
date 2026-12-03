@@ -1,0 +1,70 @@
+(module solve
+  (header
+    (purpose "Given integers n of at least 1 and k of at least 2, find the smallest positive integer x such that (x div k) times (x mod k) equals n.")
+    (invariants "The result x is positive, (x / k) * (x % k) equals n, and no smaller positive integer has that property.")
+    (failures "None. The precondition bounds n and k by 850."))
+  (ghost-fn valid_input ((n int) (k int)) bool
+    (body (and (>= n 1) (>= k 2))))
+  (ghost-fn satisfies_constraint ((x int) (n int) (k int)) bool
+    (body (and (and (> x 0) (> k 0)) (== (* (/ x k) (% x k)) n))))
+  (spec solve
+    (params (n i64) (k i64))
+    (returns (result i64))
+    (requires
+      (valid_input n k)
+      (<= n 850)
+      (<= k 850))
+    (ensures
+      (> result 0)
+      (satisfies_constraint result n k)
+      (forall ((x int)) (=> (and (and (> x 0) (< x result)) (== (* (/ x k) (% x k)) n)) (<= result x))))
+    (effects))
+  (lemma mul_divmod (params (d int) (q int))
+    (requires (!= d 0))
+    (ensures (== (/ (* d q) d) q) (== (% (* d q) d) 0))
+    (body))
+  (lemma no_smaller (params (n int) (k int) (r int) (x int))
+    (requires
+      (>= n 1) (>= k 2) (and (<= 1 r) (< r k)) (== (% n r) 0)
+      (forall ((t int)) (=> (and (< r t) (< t k)) (!= (% n t) 0)))
+      (> x 0) (== (* (/ x k) (% x k)) n))
+    (ensures (<= (+ (* (/ n r) k) r) x))
+    (body
+      (ghost-let q int (/ x k))
+      (ghost-let m int (% x k))
+      (ghost-let a int (/ n r))
+      (assert (== x (+ (* q k) m)))
+      (assert (and (<= 0 m) (< m k)))
+      (assert (>= q 0))
+      (assert (== (* q m) n))
+      (assert (>= m 1))
+      (assert (>= q 1))
+      (call mul_divmod m q)
+      (assert (== (% n m) 0))
+      (assert (<= m r))
+      (assert (== n (* a r)))
+      (assert (>= a 1))
+      (if (== m r)
+        (block
+          (call mul_divmod r q)
+          (call mul_divmod r a)
+          (assert (== q a)))
+        (block
+          (if (<= q a)
+            (block
+              (assert (<= (* q m) (* a m)))
+              (assert (< (* a m) (* a r)))
+              (assert false))
+            (block))
+          (assert (>= q (+ a 1)))
+          (assert (>= (* q k) (+ (* a k) k)))))))
+  (def solve
+    (body
+      (let-mut r i64 (- k 1))
+      (while (!= (% n r) 0)
+        (invariant (and (<= 1 r) (< r k)))
+        (invariant (forall ((t int)) (=> (and (< r t) (< t k)) (!= (% n t) 0))))
+        (decreases r)
+        (set r (- r 1)))
+      (forall ((x int)) (call no_smaller n k r x))
+      (return (+ (* (/ n r) k) r)))))

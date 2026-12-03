@@ -1,0 +1,58 @@
+(module majority_element
+  (header
+    (purpose "Return the majority element of a non-empty list of naturals, which must have one: the value that occurs more than len(xs) / 2 times, the quotient rounded down.")
+    (invariants "The result is at least 0, and count_matches(xs, result), the number of positions holding it, exceeds len(xs) / 2 rounded down.")
+    (failures "None. The precondition requires a non-empty list of naturals in which some value occurs more than len(xs) / 2 times, rounded down."))
+  (ghost-fn count_matches ((xs (seq int)) (x int)) int
+    (decreases (len xs))
+    (body (if (== (len xs) 0) 0 (+ (if (== (idx xs 0) x) 1 0) (count_matches (drop xs 1) x)))))
+  (spec majority_element
+    (params (xs (ref (slice i64))))
+    (returns (result i64))
+    (requires
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len xs))) (>= (idx xs i) 0)))
+      (> (len xs) 0)
+      (exists ((x int)) (and (and (contains xs x) (>= x 0)) (> (count_matches xs x) (/ (len xs) 2)))))
+    (ensures
+      (>= result 0)
+      (> (count_matches xs result) (/ (len xs) 2)))
+    (effects))
+  (lemma cm_drop (params (s (seq int)) (j int) (v int))
+    (requires (<= 0 j) (< j (len s)))
+    (ensures (== (count_matches (drop s j) v) (+ (if (== (idx s j) v) 1 0) (count_matches (drop s (+ j 1)) v))))
+    (body
+      (assert (== (idx (drop s j) 0) (idx s j)))
+      (assert (== (drop (drop s j) 1) (drop s (+ j 1))))))
+  (lemma has_index (params (s (seq int)) (h int))
+    (requires (exists ((x int)) (and (and (contains s x) (>= x 0)) (> (count_matches s x) h))))
+    (ensures (exists ((p int)) (and (and (<= 0 p) (< p (len s))) (> (count_matches s (idx s p)) h))))
+    (body
+      (obtain ((x int)) (and (and (contains s x) (>= x 0)) (> (count_matches s x) h)))
+      (call law_contains s x)
+      (obtain ((p int)) (and (and (<= 0 p) (< p (len s))) (== (idx s p) x)))
+      (assert (> (count_matches s (idx s p)) h))))
+  (def majority_element
+    (body
+      (let n i64 (len xs))
+      (let-mut i i64 0)
+      (while (< i n)
+        (invariant (and (<= 0 i) (<= i n)))
+        (invariant (forall ((q int)) (=> (and (<= 0 q) (< q i)) (<= (count_matches xs (idx xs q)) (/ n 2)))))
+        (decreases (- n i))
+        (let v i64 (idx xs i))
+        (let-mut c i64 0)
+        (let-mut j i64 n)
+        (while (> j 0)
+          (invariant (and (<= 0 j) (<= j n)))
+          (invariant (and (<= 0 c) (<= c (- n j))))
+          (invariant (== c (count_matches (drop xs j) v)))
+          (decreases j)
+          (set j (- j 1))
+          (call cm_drop xs j v)
+          (if (== (idx xs j) v) (set c (+ c 1)) (block)))
+        (assert (== (drop xs 0) xs))
+        (if (> c (/ n 2)) (return v) (block))
+        (set i (+ i 1)))
+      (call has_index xs (/ n 2))
+      (assert false)
+      (return 0))))

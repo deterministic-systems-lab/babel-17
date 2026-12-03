@@ -1,0 +1,57 @@
+(module add
+  (header
+    (purpose "Add the even elements of v that are at odd indices.")
+    (invariants "The result is sumc(v, add_conditon(v)): the sum of v's elements at odd indices whose values are even.")
+    (failures "None. The precondition keeps each running sum of those elements, taken from the front, in i64."))
+  (ghost-fn sumc ((s (seq int)) (p (seq bool))) int
+    (requires (== (len s) (len p)))
+    (decreases (len s))
+    (body (if (== (len s) 0) 0 (+ (if (idx p 0) (idx s 0) 0) (sumc (drop s 1) (drop p 1))))))
+  (ghost-fn add_conditon ((lst (seq int))) (seq bool)
+    (body (seq-build (len lst) (fn (i) (and (== (% i 2) 1) (== (% (idx lst i) 2) 0))))))
+  (spec add
+    (params (v (ref (slice i64))))
+    (returns (r i64))
+    (requires
+      (forall ((i int)) (=> (and (and (<= 0 i) (< i (len v))) (idx (add_conditon v) i))
+        (in_i64 (+ (sumc (take v i) (take (add_conditon v) i)) (idx v i))))))
+    (ensures (== r (sumc v (add_conditon v))))
+    (effects))
+  (lemma sumc_snoc (params (s (seq int)) (p (seq bool)) (k int))
+    (requires (== (len s) (len p)) (and (<= 0 k) (< k (len s))))
+    (ensures (== (sumc (take s (+ k 1)) (take p (+ k 1)))
+                 (+ (sumc (take s k) (take p k)) (if (idx p k) (idx s k) 0))))
+    (decreases k)
+    (body
+      (if (== k 0)
+        (block
+          (assert (== (len (drop (take s 1) 1)) 0))
+          (assert (== (sumc (drop (take s 1) 1) (drop (take p 1) 1)) 0))
+          (assert (== (sumc (take s 1) (take p 1)) (+ (if (idx p 0) (idx s 0) 0) (sumc (drop (take s 1) 1) (drop (take p 1) 1)))))
+          (assert (== (sumc (take s 0) (take p 0)) 0)))
+        (block
+          (call sumc_snoc (drop s 1) (drop p 1) (- k 1))
+          (assert (== (drop (take s (+ k 1)) 1) (take (drop s 1) k)))
+          (assert (== (drop (take p (+ k 1)) 1) (take (drop p 1) k)))
+          (assert (== (drop (take s k) 1) (take (drop s 1) (- k 1))))
+          (assert (== (drop (take p k) 1) (take (drop p 1) (- k 1))))
+          (assert (== (sumc (take s (+ k 1)) (take p (+ k 1)))
+                      (+ (if (idx p 0) (idx s 0) 0) (sumc (take (drop s 1) k) (take (drop p 1) k)))))
+          (assert (== (sumc (take s k) (take p k))
+                      (+ (if (idx p 0) (idx s 0) 0) (sumc (take (drop s 1) (- k 1)) (take (drop p 1) (- k 1))))))))))
+  (def add
+    (body
+      (let-mut r i64 0)
+      (let-mut i i64 0)
+      (while (< i (len v))
+        (invariant (and (<= 0 i) (<= i (len v))))
+        (invariant (== r (sumc (take v i) (take (add_conditon v) i))))
+        (decreases (- (len v) i))
+        (assert (== (len (add_conditon v)) (len v)))
+        (assert (== (idx (add_conditon v) i) (and (== (% i 2) 1) (== (% (idx v i) 2) 0))))
+        (call sumc_snoc v (add_conditon v) i)
+        (if (and (== (% i 2) 1) (== (% (idx v i) 2) 0)) (set r (+ r (idx v i))) (block))
+        (set i (+ i 1)))
+      (assert (== (take v i) v))
+      (assert (== (take (add_conditon v) i) (add_conditon v)))
+      (return r))))

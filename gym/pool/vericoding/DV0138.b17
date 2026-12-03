@@ -1,0 +1,17 @@
+(module double_array_elements
+  (header
+    (purpose "Return the array of integers s with every element doubled.")
+    (invariants "The result is as long as s, and its element at each index i is 2 * s[i].")
+    (failures "None. The precondition keeps twice every element of s in i64. Allocation failure aborts."))
+  (spec double_array_elements
+    (params (s (ref (slice i64))))
+    (returns (result (vec i64)))
+    (requires
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len s))) (in_i64 (* 2 (idx s i))))))
+    (ensures
+      (== (len result) (len s))
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len s))) (== (idx result i) (* 2 (idx s i))))))
+    (effects alloc))
+  (def double_array_elements
+    (body
+      (return (seq-build (len s) (fn (i) (* 2 (idx s i))))))))

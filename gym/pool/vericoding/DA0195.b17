@@ -1,0 +1,53 @@
+(module solve
+  (header
+    (purpose "Given a year y from 1000 to 9000, find the least year strictly greater than y whose digits are all distinct.")
+    (invariants "The result is greater than y, its decimal digits are pairwise distinct, and every integer strictly between y and the result has a repeated digit.")
+    (failures "None. The precondition keeps y from 1000 to 9000, so the result is at most 9876."))
+  (ghost-fn number_to_digits_helper ((n int) (acc (seq int))) (seq int)
+    (requires (>= n 0))
+    (decreases n)
+    (body (if (== n 0) acc (number_to_digits_helper (/ n 10) (concat (seq-lit (% n 10)) acc)))))
+  (ghost-fn number_to_digits ((n int)) (seq int)
+    (body (if (== n 0) (seq-lit 0)
+      (if (> n 0) (number_to_digits_helper n (seq-lit)) (number_to_digits_helper (neg n) (seq-lit))))))
+  (ghost-fn all_distinct ((digits (seq int))) bool
+    (body (forall ((i int) (j int)) (=> (and (and (<= 0 i) (< i j)) (< j (len digits))) (!= (idx digits i) (idx digits j))))))
+  (ghost-fn has_distinct_digits ((n int)) bool
+    (body (all_distinct (number_to_digits n))))
+  (spec solve
+    (params (y i64))
+    (returns (result i64))
+    (requires (and (<= 1000 y) (<= y 9000)))
+    (ensures
+      (> result y)
+      (has_distinct_digits result)
+      (forall ((n int)) (=> (and (< y n) (< n result)) (not (has_distinct_digits n)))))
+    (effects))
+  (spec distinct4
+    (params (c i64))
+    (returns (r bool))
+    (requires (and (<= 1000 c) (<= c 9999)))
+    (ensures (== r (has_distinct_digits c)))
+    (effects))
+  (def distinct4
+    (body
+      (let a i64 (/ c 1000))
+      (let b i64 (% (/ c 100) 10))
+      (let d i64 (% (/ c 10) 10))
+      (let e i64 (% c 10))
+      (return (and (and (and (!= a b) (!= a d)) (and (!= a e) (!= b d))) (and (!= b e) (!= d e))))))
+  (def solve
+    (body
+      (let-mut c i64 y)
+      (let-mut found bool false)
+      (while (not found)
+        (invariant (and (<= y c) (<= c 9876)))
+        (invariant (=> (not found) (< c 9876)))
+        (invariant (=> found (and (> c y) (has_distinct_digits c))))
+        (invariant (=> (and (not found) (> c y)) (not (has_distinct_digits c))))
+        (invariant (forall ((m int)) (=> (and (< y m) (< m c)) (not (has_distinct_digits m)))))
+        (decreases (- 9876 c))
+        (set c (+ c 1))
+        (let ((r bool)) (call distinct4 c))
+        (set found r))
+      (return c))))

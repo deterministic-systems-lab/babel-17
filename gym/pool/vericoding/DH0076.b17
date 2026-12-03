@@ -1,0 +1,132 @@
+(module is_multiply_prime
+  (header
+    (purpose "Decide whether a, a natural number less than 100, is the product of exactly three primes, counting repetitions.")
+    (invariants "The result is true exactly when a equals p1 * p2 * p3 for some primes p1, p2 and p3, each at most a / 4, so it is false when a is less than 8.")
+    (failures "None."))
+  (ghost-fn is_prime_number ((n int)) bool
+    (body (and (>= n 2) (forall ((k int)) (=> (and (<= 2 k) (< k n)) (!= (% n k) 0))))))
+  (spec is_multiply_prime
+    (params (a i64))
+    (returns (result bool))
+    (requires (and (>= a 0) (< a 100)))
+    (ensures
+      (=> (< a 8) (== result false))
+      (== (== result true)
+          (exists ((p1 int) (p2 int) (p3 int))
+            (and (and (and (>= p1 2) (<= p1 (/ a 4))) (and (and (>= p2 2) (<= p2 (/ a 4))) (and (>= p3 2) (<= p3 (/ a 4)))))
+                 (and (and (is_prime_number p1) (and (is_prime_number p2) (is_prime_number p3)))
+                      (== a (* (* p1 p2) p3)))))))
+    (effects))
+  (ghost-fn no_div ((m int) (d int)) bool
+    (decreases d)
+    (body (if (<= d 2) true (and (no_div m (- d 1)) (!= (% m (- d 1)) 0)))))
+  (lemma no_div_all (params (m int) (d int))
+    (requires (>= d 2) (no_div m d))
+    (ensures (forall ((k int)) (=> (and (<= 2 k) (< k d)) (!= (% m k) 0))))
+    (decreases d)
+    (body (if (> d 2) (call no_div_all m (- d 1)) (block))))
+  (spec check_prime
+    (params (m i64))
+    (returns (res bool))
+    (requires (>= m 2))
+    (ensures (== res (is_prime_number m)))
+    (effects))
+  (def check_prime
+    (body
+      (let-mut d i64 2)
+      (while (< d m)
+        (invariant (and (<= 2 d) (<= d m)))
+        (invariant (no_div m d))
+        (decreases (- m d))
+        (if (== (% m d) 0)
+          (block (assert (== (% m d) 0)) (return false))
+          (block))
+        (set d (+ d 1)))
+      (call no_div_all m d)
+      (return true)))
+  (lemma mul_mod (params (d int) (q int))
+    (requires (!= d 0))
+    (ensures (== (/ (* d q) d) q) (== (% (* d q) d) 0))
+    (body))
+  (lemma skip_i (params (a int) (i int) (q2 int) (q3 int))
+    (requires (> i 0) (!= (% a i) 0))
+    (ensures (!= a (* (* i q2) q3)))
+    (body
+      (call mul_mod i (* q2 q3))
+      (assert (== (* (* i q2) q3) (* i (* q2 q3))))))
+  (lemma cancel (params (i int) (x int) (y int))
+    (requires (> i 0) (== (* i x) (* i y)))
+    (ensures (== x y))
+    (body (call mul_mod i x) (call mul_mod i y)))
+  (lemma skip_j (params (a int) (i int) (r int) (j int) (q3 int))
+    (requires (> i 0) (> j 0) (== a (* i r)) (!= (% r j) 0))
+    (ensures (!= a (* (* i j) q3)))
+    (body
+      (if (== a (* (* i j) q3))
+        (block
+          (assert (== (* i r) (* i (* j q3))))
+          (call cancel i r (* j q3))
+          (call mul_mod j q3))
+        (block))))
+  (lemma pin_k (params (a int) (i int) (r int) (j int) (k int) (q3 int))
+    (requires (> i 0) (> j 0) (== a (* i r)) (== r (* j k)))
+    (ensures (=> (== a (* (* i j) q3)) (== q3 k)))
+    (body
+      (if (== a (* (* i j) q3))
+        (block
+          (assert (== (* i r) (* i (* j q3))))
+          (call cancel i r (* j q3))
+          (call cancel j k q3))
+        (block))))
+  (def is_multiply_prime
+    (body
+      (if (< a 8) (return false) (block))
+      (let b i64 (/ a 4))
+      (let-mut i i64 2)
+      (while (<= i b)
+        (invariant (and (<= 2 i) (<= i (+ b 1))))
+        (invariant (forall ((q1 int) (q2 int) (q3 int))
+          (=> (and (and (and (<= 2 q1) (< q1 i)) (and (<= 2 q2) (<= q2 b))) (and (<= 2 q3) (<= q3 b)))
+              (not (and (and (is_prime_number q1) (and (is_prime_number q2) (is_prime_number q3)))
+                        (== a (* (* q1 q2) q3)))))))
+        (decreases (- (+ b 1) i))
+        (if (== (% a i) 0)
+          (block
+            (let ((ip bool)) (call check_prime i))
+            (if ip
+              (block
+                (let r i64 (/ a i))
+                (assert (== a (* i r)))
+                (let-mut j i64 2)
+                (while (<= j b)
+                  (invariant (and (<= 2 j) (<= j (+ b 1))))
+                  (invariant (forall ((q2 int) (q3 int))
+                    (=> (and (and (<= 2 q2) (< q2 j)) (and (<= 2 q3) (<= q3 b)))
+                        (not (and (and (is_prime_number i) (and (is_prime_number q2) (is_prime_number q3)))
+                                  (== a (* (* i q2) q3)))))))
+                  (decreases (- (+ b 1) j))
+                  (if (== (% r j) 0)
+                    (block
+                      (let ((jp bool)) (call check_prime j))
+                      (if jp
+                        (block
+                          (let k i64 (/ r j))
+                          (assert (== r (* j k)))
+                          (if (and (<= 2 k) (<= k b))
+                            (block
+                              (let ((kp bool)) (call check_prime k))
+                              (if kp
+                                (block
+                                  (assert (== a (* (* i j) k)))
+                                  (assert (and (and (is_prime_number i) (and (is_prime_number j) (is_prime_number k)))
+                                               (== a (* (* i j) k))))
+                                  (return true))
+                                (forall ((q3 int)) (call pin_k a i r j k q3))))
+                            (forall ((q3 int)) (call pin_k a i r j k q3))))
+                        (block)))
+                    (forall ((q3 int)) (call skip_j a i r j q3)))
+                  (set j (+ j 1))))
+              (block)))
+          (forall ((q2 int) (q3 int)) (call skip_i a i q2 q3)))
+        (set i (+ i 1)))
+      (return false))))

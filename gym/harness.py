@@ -265,7 +265,9 @@ def load_b17_task(path, subset=0, group=None):
     offset = lambda pos: sum(len(line) + 1 for line in lines[:pos[0] - 1]) + pos[1] - 1
     kept = [text[offset(it.pos):offset(it.end) + 1] for it in items if id(it) in keep]
     frozen = text[:offset(m.items[3].pos)] + "\n  ".join(kept) + ")"
-    dafny = TASKS / (group.removeprefix("pool/") if group else "algoveri" if subset else "") / f"{path.stem}.dfy"
+    dafny = path.with_suffix(".dfy")  # a pool port's Dafny source, beside it from D127's batches on
+    if not dafny.exists():
+        dafny = TASKS / (group.removeprefix("pool/") if group else "algoveri" if subset else "") / f"{path.stem}.dfy"
     meta = dict(re.findall(r"^// (\w+): (.*)$", dafny.read_text(), re.M)) if dafny.exists() else {}
     task = dict(id=f"{group or ('b17-1' if subset else 'b17')}/{path.stem}", lang="b17", name=spec.items[1].text, frozen=frozen,
                 solution=text, difficulty=meta.get("difficulty"))

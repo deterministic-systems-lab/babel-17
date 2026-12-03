@@ -1,0 +1,30 @@
+(module solve
+  (header
+    (purpose "Find the least time at which a kangaroo can be at position x, starting at position 0 at time 0, when at each time i = 1, 2, 3, ... it may stay where it is or jump exactly i units left or right: the least t >= 1 whose triangular number t(t + 1)/2 is at least x.")
+    (invariants "The result t is at least 1, t(t + 1)/2 is at least x, and t is 1 or (t - 1)t/2 is less than x.")
+    (failures "None. The precondition keeps x between 1 and 1000000000."))
+  (ghost-fn triangular_number ((n int)) int
+    (requires (>= n 0))
+    (body (/ (* n (+ n 1)) 2)))
+  (ghost-fn is_minimal_time ((t int) (x int)) bool
+    (requires (>= x 1))
+    (body (and (and (>= t 1) (>= (triangular_number t) x))
+               (or (== t 1) (< (triangular_number (- t 1)) x)))))
+  (spec solve
+    (params (x i64))
+    (returns (result i64))
+    (requires (>= x 1) (<= x 1000000000))
+    (ensures (is_minimal_time result x))
+    (effects))
+  (def solve
+    (body
+      (let-mut t i64 1)
+      (let-mut s i64 1)
+      (while (< s x)
+        (invariant (and (and (>= t 1) (<= t s)) (<= s (* 2 x))))
+        (invariant (== s (triangular_number t)))
+        (invariant (or (== t 1) (< (triangular_number (- t 1)) x)))
+        (decreases (- x s))
+        (set t (+ t 1))
+        (set s (+ s t)))
+      (return t))))

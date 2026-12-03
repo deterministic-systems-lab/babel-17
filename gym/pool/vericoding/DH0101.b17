@@ -1,0 +1,29 @@
+(module make_a_pile
+  (header
+    (purpose "Make a pile of n levels of stones, for a positive n: the first level has n stones, and each next level has the next number of the same parity as n, two more than the level before. Return the number of stones in each level.")
+    (invariants "The result has n elements. Element 0 is n, element i is n + 2i, and each element is two more than the one before it.")
+    (failures "None. The precondition requires n positive and at most 1000. Allocation failure aborts."))
+  (spec make_a_pile
+    (params (n i64))
+    (returns (pile (vec i64)))
+    (requires
+      (> n 0)
+      (<= n 1000))
+    (ensures
+      (== (len pile) n)
+      (=> (> n 0) (and (> (len pile) 0) (== (idx pile 0) n)))
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len pile))) (== (idx pile i) (+ n (* 2 i)))))
+      (forall ((i int)) (=> (and (<= 0 i) (< i (- (len pile) 1))) (== (idx pile (+ i 1)) (+ (idx pile i) 2)))))
+    (effects alloc))
+  (def make_a_pile
+    (body
+      (let-mut pile (vec i64) (vec-new))
+      (let-mut i i64 0)
+      (while (< i n)
+        (invariant (and (<= 0 i) (<= i n)))
+        (invariant (== (len pile) i))
+        (invariant (forall ((j int)) (=> (and (<= 0 j) (< j i)) (== (idx pile j) (+ n (* 2 j))))))
+        (decreases (- n i))
+        (push pile (+ n (* 2 i)))
+        (set i (+ i 1)))
+      (return pile))))

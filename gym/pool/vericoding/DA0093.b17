@@ -1,0 +1,33 @@
+(module solve
+  (header
+    (purpose "Given a bank balance n with |n| at least 10, return the largest balance reachable by at most one operation: delete the last digit of n, delete the digit before the last, or do nothing.")
+    (invariants "For n >= 0 the result is n. For n < 0 with magnitude m = -n, the result is the larger of -(m with its last digit deleted), which is -(m / 10), and -(m with the digit before its last deleted), which is -((m / 100) * 10 + m % 10).")
+    (failures "None."))
+  (ghost-fn valid_input ((n int)) bool
+    (body (or (>= n 10) (<= n -10))))
+  (ghost-fn delete_last_digit ((m int)) int
+    (requires (>= m 0))
+    (body (/ m 10)))
+  (ghost-fn delete_digit_before_last ((m int)) int
+    (requires (>= m 0))
+    (body (+ (* (/ m 100) 10) (% m 10))))
+  (ghost-fn max_balance_after_operation ((n int)) int
+    (requires (valid_input n))
+    (body
+      (if (>= n 0)
+        n
+        (if (> (neg (delete_last_digit (neg n))) (neg (delete_digit_before_last (neg n))))
+          (neg (delete_last_digit (neg n)))
+          (neg (delete_digit_before_last (neg n)))))))
+  (spec solve
+    (params (n i64))
+    (returns (result i64))
+    (requires (valid_input n))
+    (ensures (== result (max_balance_after_operation n)))
+    (effects))
+  (def solve
+    (body
+      (if (>= n 0) (return n) (block))
+      (let a i64 (/ n 10))
+      (let b i64 (+ (* (/ n 100) 10) (% n 10)))
+      (if (> a b) (return a) (return b)))))
