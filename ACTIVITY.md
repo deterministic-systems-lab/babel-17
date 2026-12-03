@@ -3981,20 +3981,20 @@ The next 50 tasks in D127's order are ported. 42 are added to `gym/pool/vericodi
 
   | Port | Measure | Edge | Bound | Steps at the bound |
   |---|---|---|---|---|
-  | APPS 73 | c, worst with one page gained a day | 999, by call depth | 999 | 80,963 at depth 1,000 |
-  | APPS 1312 | m | 998, by call depth | 998 | 94,884 at depth 1,000 |
+  | APPS 73 | c, worst with one page gained a day | 999, by call depth | 999 | 8,136,935, and its `ensures` 80,963 at depth 1,000 |
+  | APPS 1312 | m | 998, by call depth | 998 | 157,910, and its `ensures` 94,884 at depth 1,000 |
   | APPS 475 | n, worst with k near n/2 | 843 | 800 | 17,995,828 |
   | APPS 201 | c, worst with both weights 1 | 580 | 500 | 14,895,871 |
   | APPS 625 | n | 999, by call depth | 999 | 20,528 at depth 1,000 |
   | APPS 4216 | n, worst at numbers with many divisors | 254,099 | 100,000 | 7,909,608 at 99,960 |
-  | APPS 673 | k, worst with n a multiple of k | 1,538,458 | 1,000,000 | 13,000,038 |
+  | APPS 673 | k, worst with n a multiple of k | 1,538,454 | 1,000,000 | 13,000,097 |
   | `nth_ugly_number` | n | 85, by call depth | 63 | 115,708 |
 
   - **APPS 475, 201 and 4216** are bounded below their edges, as `counting_bits` is, so a reply whose loop invariants cost more than the reference's still fits.
   - **`nth_ugly_number`'s** bound is below its edge because the reference's overflow proof uses the nth ugly number being at most 2^(n−1).
   - **APPS 73's** source already has c ≤ 1,000. Only c = 1,000 with its worst other inputs exceeds call depth 1,000, about one draw in 20 million, so the bound is needed under some keys, not under the made-up ones.
 - **The other 35 enter as their Dafny specs say,** with B17's forms and D60's ranges: `insert_delimiter`, `triples_sum_to_zero`, `incr_list`, `will_it_fly`, `smallest_change`, `first_even_odd_difference`, `is_even`, `has_close_elements`, `copy`, and APPS 4347, 1361, 1850, 181, 1578, 1617, 5, 2425, 4482, 235, 73, 2086, 4216, 162, 4430, 673, 648, 201, 185, 625, 65, 967, 1312, 703, 4111 and 520.
-- **A count beside a vector, from the first batch:** four of its tasks were set aside because D88 draws a count n before the vector whose length must equal it, so the two rarely agree. D88 draws parameters in order, and an `i64` within the range its leading `requires` give it with the earlier ones drawn. With the vector first, `(== (len a) n)` fixes n. On APPS 864, check 5 then keeps 25 inputs, against 4. Ten of this batch's ports take their vectors first: APPS 2086, 4482, 967, 1909, 4111, 1850, 1357, 162, 4430 and 520.
+- **A count beside a vector, from the first batch:** four of its tasks were set aside because D88 draws a count before the vector whose length must equal it, so the two rarely agree. D88 draws parameters in order, and an `i64` within the range its leading `requires` give it with the earlier ones drawn. With the vector first, `(== (len a) n)` fixes n. On APPS 864, check 5 then keeps 25 inputs, against 4. Ten of this batch's ports take their vectors first: APPS 2086, 4482, 967, 1909, 4111, 1850, 1357, 162, 4430 and 520.
 - **Set aside, not added, all 8 from APPS:**
   - **APPS 1623's Dafny spec contradicts its statement.** Its maximum doubles every element, 2^(r−1)·(2^n − 1), where the statement's is (2^r − 1) + (n − r)·2^(r−1): for n = 4 and l = r = 2 it gives 30, and the answer is 7. Its port passes all six checks, but poses the wrong problem, so it joins APPS 2486 in the decisions waiting.
   - **APPS 1797's statement reads two ways:** whether the changed p must still be a permutation, as in Codeforces 884C and the preamble's cycle functions, or not. On p = [1, 2, 3] the answers are 5 and 6. Its Dafny spec says only `result > 0`, which check 6 shows `1` meets, and rule 1 doesn't choose a reading.
@@ -4009,8 +4009,10 @@ The next 50 tasks in D127's order are ported. 42 are added to `gym/pool/vericodi
   - **Split:** APPS 1617's `forall v :: v in result <==> exists d …` into its two directions, since check 5 can't decide the whole. APPS 520's `result == S / n`, where S may be negative, into `result·n ≤ S < (result + 1)·n`, the floor Dafny's division gives.
   - **Renamed:** `copy`'s parameter `len`, a B17 name, as `length`, and APPS 201's capitals in lower case.
 - **Draws:** under made-up keys, 22 of APPS 967's 25 kept inputs have n = 1, since a permutation of 1..n is rarely drawn, and 75–90% of APPS 1850's have n = 1. `copy` keeps 46 to 54 of 10,000 draws, so another key could keep fewer than 25; under the secret it keeps 25. Check 4 on APPS 4216 takes about 48 minutes, since most of its property tests' draws use their 1M steps. These join the roadmap's item on draws.
-- **How:** as for the first batch. `--pool` wrote the 50 sources, and ten agents ported five each, in their own worktrees, told not to read the secret. The brief now says to take a vector before its count and to write a range predicate out. The checks under the secret agree with the made-up keys' on every port.
+- **How:** as for the first batch. `--pool` wrote the 50 sources, and ten agents ported five each, in their own worktrees, told not to read the secret. The brief now says to take a vector before its count and to write a range predicate out. All 42 enter under the secret, as each agent's runs under made-up keys had them.
 - **Codex's review** (`gpt-5.6-sol`), told not to read the secret, found every added clause and every header faithful. It found three D60 ranges that exclude more than the computation needs: APPS 1850's over every pair of points and awards, APPS 2086's over the suffix sums, and `semi_ordered_permutation`'s length at most 2^62. They're kept, as the first batch's were. It also questioned `nth_ugly_number`'s bound below its edge, above.
+- **Codex's fact-check** of this entry, the README and the roadmap against the records found 4 problems, all fixed. APPS 673's edge and steps came from an earlier version of its port, two of the bounds' figures were their `ensures`' cost rather than the run's, and APPS 864's count is m, not n.
+  - **Resting on the agents' reports:** the set-aside ports' check results, the draws' counts under made-up keys, the times of APPS 826's and 4216's check 4, and the chance of a draw past APPS 73's edge. Codex reproduced 7 of the 8 edges, the brute-force checks of APPS 475 and `semi_ordered_permutation`, APPS 1623's contradiction and APPS 1797's two answers.
 - **Tests:** `gym/test_pool.py`, `gym/test_split.py` ("40 problems held out, 48 to train on") and `gym/test_harness.py` pass.
 - **Updated:** `gym/pool/vericoding/`, `gym/pool.jsonl`, `gym/pool.py`'s allowed survivors; the README's WP11 row; the roadmap's recent work, decisions waiting, critical path and Phase 2.
 - **Interfaces touched:** none.
