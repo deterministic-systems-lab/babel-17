@@ -10,16 +10,26 @@ A task enters when:
 4. mutants on that def tries at least one, and each survivor whose output differs on the tests' inputs
    is an answer the spec means to allow, reviewed and listed in ALLOWED;
 5. the held-out draws keep 25 inputs, and on each the reference def's checked run ends within 20M
-   steps with every ensures clause decided true, as a reply's must for the reward's top tier.
+   steps with every ensures clause decided true, as a reply's must for the reward's top tier;
+6. no def that returns a trivial answer verifies (D127): a constant, an empty vector, a constructor
+   or a parameter for each result. Too many such defs, or a result with none, fails it too.
 
 Every check runs whatever the others find, and each task's results print as a JSON line. Check 5's
 inputs come from the secret, so what's printed of it names none of them. With no TASK it runs the 35
 ports, B17-0's 20 seed programs and B17-1's 15, bfs among them, and the pool's ports in gym/pool/. The 35
 stay out of the pool, so running them tests the checks, and their results are in gym/pool-ports.jsonl.
-The pool's ports' results are in gym/pool.jsonl, and a port that passes all five is in the pool.
+The pool's ports' results are in gym/pool.jsonl, and a port that passes all six is in the pool.
+
+    uv run --no-project gym/pool.py --try PATH [--skip-mutants]
+
+runs the checks on a port being written, with a made-up key in place of the secret, so check 5's
+inputs aren't the pool's.
 """
+import itertools
 import json
+import math
 import sys
+from pathlib import Path
 
 import harness as h
 import reward as R
@@ -29,6 +39,7 @@ sys.path.insert(0, str(h.B17C))
 import agent
 import goals as G
 import hashing as H
+import interp as I
 import spec as W
 import syntax
 import verify as V
@@ -37,11 +48,83 @@ import verify as V
 ALLOWED = {
     "b17/min_index": {"(< (idx a i) (idx a m)) -> (<= (idx a i) (idx a m)) at 2.3.6.1": "the last smallest element, not the first"},
     "b17-1/longest_palindrome_substring": {"(> n best_len) -> (>= n best_len) at 2.5.8.9.1.2": "the last longest palindrome, not the first"},
+    "pool/vericoding/DS0004": {"(< (idx a (idx r j)) (idx a (idx r m))) -> (<= (idx a (idx r j)) (idx a (idx r m))) at 2.4.11.8.1":
+                               "tied elements' indices in the other order, as an argsort that isn't stable may give"},
 }
+
+TRIVIAL_MAX = 1024  # check 6's defs, past which it can't be complete (D127)
+
+
+def trivial_answer(task, frozen, spec, subset):
+    """Check 6 (D127): defs returning one trivial candidate per result, in order, each tried until
+    one verifies. Returns how many passed tier 0 and the first that verifies, or None for both
+    when a result has no candidate or there are more than TRIVIAL_MAX."""
+    sec = {s.items[0].text: s.items[1:] for s in spec.items[2:]}
+    params = [(q.items[0].text, syntax._print(q.items[1])) for q in sec.get("params", ())]
+    lits, todo = [], [spec]
+    while todo:
+        x = todo.pop(0)
+        if isinstance(x, syntax.Form):
+            todo.extend(x.items)
+        elif isinstance(x, syntax.Int) and x.value not in lits:
+            lits.append(x.value)
+    datas = {it.items[1].text: it for it in frozen.items[3:] + I.CORE1.items[3:] if it.items[0].text == "data"}
+
+    def subst(t, env):
+        if isinstance(t, syntax.Sym):
+            return env.get(t.text, t)
+        return syntax.Form(tuple(subst(x, env) for x in t.items)) if isinstance(t, syntax.Form) else t
+
+    def combos(lists):
+        if math.prod(map(len, lists)) > TRIVIAL_MAX:
+            raise OverflowError
+        return [" ".join(c) for c in itertools.product(*lists)]
+
+    def cands(t, inner):  # inside a constructor's fields, a data type gets no constructor with fields
+        own = [q for q, qt in params if qt == syntax._print(t)]
+        head, args = (t.items[0].text, t.items[1:]) if isinstance(t, syntax.Form) else (t.text, ())
+        if head == "i64":
+            return [str(v) for v in dict.fromkeys([0, 1, -1] + lits)] + own
+        if head == "bool":
+            return ["true", "false"] + own
+        if head == "vec":
+            return ["(vec-new)"] + own
+        if head == "tuple":
+            return [f"(tuple {c})" for c in combos([cands(a, inner) for a in args])] + own
+        if head not in datas:
+            return own
+        d = datas[head]
+        env = dict(zip((x.text for x in d.items[2].items), args))
+        out = []
+        for ctor in d.items[3:]:
+            if len(ctor.items) == 1:
+                out.append(f"({ctor.items[0].text})")
+            elif not inner:
+                out += [f"({ctor.items[0].text} {c})" for c in combos([cands(subst(f.items[1], env), True) for f in ctor.items[1:]])]
+        return out + own
+
+    try:
+        per = [cands(r.items[1], False) for r in sec["returns"]]
+        defs = combos(per) if all(per) else None
+    except OverflowError:
+        defs = None
+    if defs is None:
+        return None, None
+    tried = 0
+    for c in defs:
+        text = f"{task['frozen'].rstrip()[:-1]}\n  (def {task['name']} (body (return {c}))))"
+        try:
+            rows = V.verify(syntax.parse(text.encode(), subset), subset=subset)[0]
+        except (syntax.ParseError, ValueError):  # fails tier 0, so it isn't counted
+            continue
+        tried += 1
+        if all(r["verdict"] == "proved" for r in rows):
+            return tried, f"(return {c})"
+    return tried, None
 
 
 def entry(task, key, split):
-    """The five checks on a task whose solution holds its reference def: each's evidence and verdict."""
+    """The six checks on a task whose solution holds its reference def: each's evidence and verdict."""
     subset, name = task.get("subset", 0), task["name"]
     frozen, ref = (syntax.parse(task[k].encode(), subset) for k in ("frozen", "solution"))
     spec = next(it for it in frozen.items[3:] if it.items[0].text == "spec")
@@ -85,11 +168,28 @@ def entry(task, key, split):
         except Exception as e:  # whose message may name an input
             raise RuntimeError(f"{task['id']}: check 5 raised {type(e).__name__}") from None
         out[5] = {"pass": not wrong, "kept": R.INPUTS, "wrong": [(k, kind) for k, kind, _ in wrong]}  # not the inputs
-    out["enters"] = all(out[k]["pass"] for k in range(1, 6))
+    tried, verifies = trivial_answer(task, frozen, spec, subset)
+    out[6] = {"pass": tried is not None and verifies is None, "tried": tried, "verifies": verifies}
+    out["enters"] = all(out[k]["pass"] for k in range(1, 7))
     return out
 
 
 def main(argv):
+    if argv[:1] == ["--try"]:
+        skip = "--skip-mutants" in argv
+        if skip:  # check 4 takes minutes on a large def
+            W.mutants = lambda *a: [{"killed": "test", "differs_at": None, "change": "skipped", "path": ""}]
+        path = Path(argv[1]).resolve()
+        out = entry(h.load_b17_task(path, 1, f"pool/{path.parent.name}"), b"made-up key, not the secret", S.load())
+        if skip:
+            out[4], out["enters"] = {"pass": None, "skipped": True}, None
+        print(json.dumps(out))
+        for k in range(1, 7):
+            verdict = {True: "pass", False: "FAIL", None: "skipped"}[out[k]["pass"]]
+            print(f"check {k}: {verdict} {json.dumps({a: b for a, b in out[k].items() if a != 'differ'})[:600]}")
+        ok = all(out[k]["pass"] for k in range(1, 7) if not (skip and k == 4))
+        print("doesn't enter" if not ok else "enters but for check 4, which was skipped" if skip else "enters")
+        return
     split, key = S.load(), S.secret()
     S.check_secret(key, split)
     tasks = h.load_tasks() + [h.load_b17_task(h.SUITE1 / "bfs.b17", 1)] + h.load_pool()

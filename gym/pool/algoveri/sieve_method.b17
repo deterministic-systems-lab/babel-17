@@ -1,0 +1,50 @@
+(module sieve_method
+  (header
+    (purpose "List, for every natural number below n, whether it is prime.")
+    (invariants "The result has n entries, and entry i is true exactly when i is prime.")
+    (failures "The precondition bounds n by 350. Allocation failure aborts."))
+  (ghost-fn divides ((d int) (n int)) bool
+    (requires (!= d 0))
+    (body (== (% n d) 0)))
+  (ghost-fn is_prime ((n int)) bool
+    (body (and (> n 1) (forall ((d int)) (=> (and (< 1 d) (< d n)) (not (divides d n)))))))
+  (spec sieve_of_eratosthenes
+    (params (n i64))
+    (returns (primes (vec bool)))
+    (requires (and (<= 0 n) (<= n 100000)) (<= n 350))
+    (ensures
+      (== (len primes) n)
+      (forall ((i int)) (=> (and (<= 0 i) (< i n)) (== (idx primes i) (is_prime i)))))
+    (effects alloc))
+  (spec check_prime
+    (params (m i64))
+    (returns (res bool))
+    (requires (>= m 0))
+    (ensures (== res (is_prime m)))
+    (effects))
+  (def check_prime
+    (body
+      (if (< m 2) (return false) (block))
+      (let-mut d i64 2)
+      (while (< d m)
+        (invariant (and (<= 2 d) (<= d m)))
+        (invariant (forall ((k int)) (=> (and (< 1 k) (< k d)) (not (divides k m)))))
+        (decreases (- m d))
+        (if (== (% m d) 0)
+          (block (assert (divides d m)) (return false))
+          (block))
+        (set d (+ d 1)))
+      (return true)))
+  (def sieve_of_eratosthenes
+    (body
+      (let-mut out (vec bool) (vec-new))
+      (let-mut i i64 0)
+      (while (< i n)
+        (invariant (and (<= 0 i) (<= i n)))
+        (invariant (== (len out) i))
+        (invariant (forall ((j int)) (=> (and (<= 0 j) (< j i)) (== (idx out j) (is_prime j)))))
+        (decreases (- n i))
+        (let ((p bool)) (call check_prime i))
+        (push out p)
+        (set i (+ i 1)))
+      (return out))))

@@ -1813,7 +1813,7 @@ D1–D11 come from the design spec, *MFL: A Machine-First Language — Design Sp
   - **Keep the done-when, with WP10 in progress:** WP11 then waits on ports nothing uses.
 - **Touches:** D21; D31; D64; D65; D112; WP10; WP11; WP17; `docs/roadmap.md`; `README.md`.
 
-## D123 · WP11's scope: its reward, entry checks, held-out split and baseline · Accepted (amends D21's reason for WP11's edge on WP7)
+## D123 · WP11's scope: its reward, entry checks, held-out split and baseline · Accepted (amends D21's reason for WP11's edge on WP7; amended by D127)
 - **Date:** 2026-11-09
 - **Decision:** WP11 builds the training environment on WP17's harness in `gym/` (D28).
   - **What it doesn't do:** it trains no model, since that needs open weights and training compute (D13), which the owner's choices settle. And it ports no tasks: growing the pool is Phase 2's work, as WP10's further ports are (D122).
@@ -2084,3 +2084,95 @@ D1–D11 come from the design spec, *MFL: A Machine-First Language — Design Sp
   - **Ports shape their specs,** as above, each saying what its Dafny source says.
   - **Not covered:** the 5 problems above, and vericoding's 17, whose specs this decision hasn't checked.
 - **Touches:** D58; D59; D68; D88; D102; D123; D125; WP11; WP15; `docs/b17-1.md` status, §8 and §14; `b17c/interp.py`, `b17c/test_interp.py`; `gym/pool/algoveri/`, `gym/pool.jsonl`.
+
+## D127 · Pool specs say what their problems mean, no trivial answer meets one, and vericoding's next tasks come hardest first · Accepted (amends D123)
+- **Date:** 2026-11-29
+- **Decision:** four rules for growing WP11's pool, from what its first vericoding batch showed. 9 of its 17 ports' specs are met by an answer their intent rules out, and so is the spec of `counting_bits`, which was set aside. 8 of the 9 failed check 4. `lcm_int` entered, since none of its mutants gives a different answer.
+  1. **A port strengthens a weak spec from its problem's intent,** as D123 already has FVAPPS's ports do.
+     - **The intent** is the source's problem statement. Where the source has none, or only a stub such as "Process input.", the intent is the problem the method's name and its source name, as that problem's own statement gives it: LeetCode 27 for `remove_element`, and NumPy's documented `argsort` for `argsort`. The write-up quotes the statement it used. A task with neither isn't ported.
+     - **A spec is weak** when an answer meets it that the intent rules out. Checks 4 and 6 show some such answers, but they're evidence, not proof: passing them doesn't show that a spec says all its intent does.
+     - **What the port adds:** where the intent fixes one answer, the spec fixes it, and where the intent allows several, the spec allows them all. If check 4 then finds a survivor giving an answer the intent allows, the survivor is listed in `ALLOWED`. Take `argsort`: tied elements' indices in another order stay allowed, and an index repeated is what the strengthening rules out.
+     - **The source's Dafny spec stays as it is,** beside the port, as D123 says. So the B17 task and its Dafny source then pose different tasks. The write-up lists what each port adds. If D31's model trains on the same problems, the decision that plans training can then strengthen their Dafny specs the same way.
+     - **The header says what the strengthened spec says,** as the first batch's headers do.
+     - **An independent review**, recorded with the batch, checks each added clause against the intent. It checks that the clause says something the intent says, and that it rules out no answer the intent allows.
+     - **A strengthened spec has a new hash,** so its held-out inputs and its record in `gym/pool.jsonl` are new too (D123). No reward has been recorded on a pool task yet.
+  2. **A sixth entry check: no trivial answer meets the spec.**
+     - **What it tries:** defs of the posed spec whose body is one `return`, of one candidate for each result. A result type's candidates are:
+       - for an `i64`: 0, 1, −1, and each other integer literal in the posed spec, each value once;
+       - for a `bool`: `true` and `false`;
+       - for a vector: `(vec-new)`;
+       - for a tuple: each combination of its fields' candidates;
+       - for a data type: each constructor that takes no fields. A constructor with fields is applied to each combination of its fields' candidates. Inside a constructor's fields, at any depth, as in a tuple that is a field, a data type gets only its field-less constructors and the parameters of its type, so the candidates are finite;
+       - for any type: each parameter of that type. A slice can't be a result, so a slice parameter is never a candidate.
+     - **Which defs:** every combination of the results' candidates, in the order listed and in the results' order, up to 1,024 defs. A def that fails tier 0, such as one returning the same vector twice, isn't counted.
+     - **It fails** when any of those defs verifies under D23's seeds, and the failure is recorded with the def.
+     - **It also fails** when a result type has no candidate or the combinations pass 1,024, so a task whose check 6 is incomplete doesn't enter. When D127 was written, every task `gym/pool.py` checks had candidates, and none needed more than 126 defs, `segmenttree_modify` the most. As built, `segmenttree_build`'s bound adds a literal, and it needs 216, the most now.
+     - **A trivial answer the intent allows still fails it:** a task that a constant or a parameter meets pays its top tiers for no work.
+     - **It tests what the reward pays.** A trivial def that verifies reaches the 0.80 tier, and the 0.90 tier when its checked run is right on every held-out input, as `(return 0)`'s is on `lcm_int`. A trivial def the verifier can't prove earns no more than its parts do.
+     - **It's a finite search, not a proof:** an `i64` answer of 2 that the spec doesn't mention passes it. Review covers what it misses.
+     - **It needs no reference def,** so it runs whatever the other checks find, as they do. It runs on every task `gym/pool.py` checks, the 35 ports included, and their results are recorded.
+  3. **Vericoding's next tasks, in order:**
+     - **The candidates:** vericoding's Dafny tasks at the commit the harness imports from, 387cd69996792d452ead7b0460f36ee4c5cdd148. They're filtered as `gym/import_vericoding.py` filters them: one method, no QA issue, and only types B17-0 has. 952 of the 2,334 pass the filter.
+     - **APPS, HumanEval and Verina first:** 435 of the 952 come from these three sources, and every one has a problem statement or names the problem it poses, which rule 1 needs. 32 of HumanEval's 78 have only a description generated from the spec, which begins `function_signature:` and then gives a stub such as "Process input." or "Sort elements.". Their intent is the HumanEval prompt that their source ID names, as rule 1 says, so DH0033's is HumanEval/34's. The build found this; the decision as accepted said every one has a statement. The other 517 come later. Only 161 of them have a statement: dafnybench's 314 have 130, and verified_cogen's 146 have none.
+     - **Two more filters:** a task must be solved by at least one of the models vericoding ran on it, so a Dafny solution shows its spec can be met, and it can't be one of the harness's 28. That leaves 403.
+     - **Hardest first:** the order is by the share of the models run on a task that solved it, lowest first. vericoding ran nine models on APPS's and HumanEval's tasks and eight on Verina's. Ties go to the shorter spec, counted in characters of its preamble, helpers and signature, and then to the ID. `gym/import_vericoding.py` writes the order, so it can be rerun.
+     - **One task per problem:**
+       - **A task is skipped** if it poses a test-set problem, a problem that a port in `gym/pool/` already poses, or one posed by a task earlier in the order.
+       - **Same problem:** judged in review, as `split.json`'s table of problems is (D123), with each skip recorded in the write-up beside the task it repeats.
+       - **For these tasks,** this replaces admitting a task that poses a test-set problem and holding it out. Existing ports that share a problem, such as `sort_seq_pred` and `sort_third`, keep their table entry.
+     - **Batches of 50:** each batch is the first 50 tasks in order not yet taken or skipped, so a skip is replaced by the next task. Each batch is its own PR, with its write-up, as the first was.
+     - **Each task's Dafny source** is written beside its port, as `gym/pool/vericoding/ID.dfy`, in the harness's task format, by the importer. The harness's 28 keep theirs in `gym/tasks/vericoding/`.
+  4. **A port may bound an input's size where check 5 needs it.**
+     - **When:** check 5 can't keep 25 inputs on which it decides every clause, because the reference's checked run on inputs the spec admits exceeds 20M steps or D59's call depth of 1000.
+     - **The bound** is a `requires` on a measure of size the write-up names. The measure is n for one integer, and `(- r l)` for `segmenttree_build`'s range.
+     - **Where it's set:** the write-up argues that the run's cost grows with the measure, with the other inputs at their worst. It records the reference's steps and call depth at the bound's edge, so the bound holds under any key, not only on the draws one key makes.
+     - **How it's shown:** the header's failures state the bound, and the write-up lists it as a deviation from the source.
+     - **The values proposed,** each measured so far only on one key's draws, so each is confirmed at its edge or lowered until it fits:
+       - `trial_division_naive`: n at most 100,000;
+       - `sieve_method`: n at most 500;
+       - `counting_bits`: n at most 960. Its run costs about 22n² steps, which puts its edge near 950. Its spec also leaves element 0 free, which rule 1 strengthens;
+       - `modp`: n at most 998.
+
+       `segmenttree_build`'s is measured when its bound is added.
+  - **Done when:**
+    - `gym/pool.py` runs check 6, and `gym/test_pool.py` checks that it fails `lcm_int`'s spec as ported and passes its strengthened one;
+    - the 35 ports' results and the pool's are recorded with check 6, and any task it changes is listed;
+    - the first batch's 9 weak specs are strengthened, the five bounds added with their edges recorded, and `sieve_method`, `counting_bits` and `modp` added, with their entry checks recorded under the secret;
+    - `gym/import_vericoding.py` lists the 403 in order and writes a batch's Dafny sources.
+
+    The first batch of 50 follows in its own PR.
+  - **As built (2026-12-02):**
+    - **Rule 1:** 9 weak specs are strengthened, 8 from the first batch and `counting_bits`, each to the one answer, or the answers, its problem allows. `lcm_int` states the least common multiple through a posed `gcd`, which costs check 5 about Euclid's depth. `bubble_sort` stays as it is and out: its intent, a question about proving bubble sort's time complexity, doesn't say whether n counts swaps or comparisons, and check 6 fails it, since `(return 0)` verifies.
+    - **Rule 4,** each edge measured on the reference's checked run:
+
+      | Port | Measure | Worst of the other inputs | Edge | Bound | Steps at the bound |
+      |---|---|---|---|---|---|
+      | `trial_division_naive` | n | none; a prime n is worst | 250,006 | 100,000 | 7,999,178 at 99,991 |
+      | `sieve_method` | n | none | 373 | 350, lowered from 500 | 16,970,731 |
+      | `counting_bits` | n | none | 1,621 | 960 | 7,073,842 |
+      | `modp` | n | none: steps don't depend on p | 998, by call depth | 998 | 32,288, depth 1,000 |
+      | `segmenttree_build` | r − l | none: steps don't depend on l | 16,910 | 16,000 | 18,841,155 |
+
+      `counting_bits`' rewritten reference costs about 7.7n² steps against the first one's 22n². Its bound stays at 960, the first one's edge, so a reply whose invariants cost as much still fits. `segmenttree_build`'s bound, as `(<= (- r l) 16000)`, doesn't narrow D88's draws, so every kept range has at most 10 keys.
+    - **Check 6** passes on the 35 ports and on every pool port but `bubble_sort`.
+    - **The pool** has 40 tasks from 50 ports, 33 to train on and 7 held out.
+- **Why:**
+  - **A weak spec pays for no work.** On `lcm_int`, `(return 0)` verifies, so a reply that returns 0 reaches the reward's 0.90 tier. Check 4 can't show it, since `mutants` changes one operator, literal, branch or statement of the reference at a time. Models find such answers: on 4 of the 9, the Dafny that verified in vericoding's own runs returns the trivial answer.
+  - **Leaving weak specs out** loses about half of what's ported: 9 of the first batch's 17 ports.
+  - **Admitting them with their survivors allowed** would train on specs that a trivial answer beats.
+  - **Strengthening is D123's rule for FVAPPS,** and a pool spec is the task, so it needn't say what its source says (D123).
+  - **Hardest first:** these are the tasks off-the-shelf models fail most, by the measure the importer already uses. Before any task is skipped, the first 50 come 23 from Verina, 19 from HumanEval and 8 from APPS, none solved by more than five ninths of the models run on it. Taking the shortest specs first would draw 44 of the first 50 from Verina, again before any skip, and the shortest Verina specs say as little as `SemiOrderedPermutation`'s, which is only `result >= 0`.
+  - **A bound checked at its edge,** not on the draws: D88's draws change with the key, so a bound measured on one key's draws could fail on another's.
+- **Alternatives:**
+  - **Check 6 as more mutants:** a mutation that replaces the def's body with a trivial answer would let check 4 show `lcm_int`. But it would run only once a reference verifies, and would show a trivial answer only where it differs on the tests' inputs. A def that only calls a helper, as `lca`'s does, would then pass check 4's "at least one mutant" with none of its own code tested. And the mutant counts D121's workbench reports would change.
+  - **A higher step limit, or checked runs that skip loop invariants,** in place of bounds:
+    - 20M steps is the reward's limit, paid on every reply (D123);
+    - a reply's invariants cost what the reference's do;
+    - `modp`'s depth is in its `ensures`.
+  - **Vericoding's other sources first:** most of their tasks have no statement to strengthen from.
+- **Cost:**
+  - **Ports say more than their sources,** and each addition needs review against the intent.
+  - **Check 6 verifies up to 1,024 defs a task,** each with a body of one `return`. When D127 was written, tasks needed at most 126, and as built at most 216.
+  - **Tasks a trivial answer meets are out,** even where the intent allows it.
+  - **Five specs narrow their inputs** below what their sources admit.
+- **Touches:** D31; D59; D88; D121; D123; WP11; `gym/pool.py`, `gym/test_pool.py`, `gym/import_vericoding.py`; `gym/pool/`, `gym/pool.jsonl`, `gym/pool-ports.jsonl`; ACTIVITY.md's first vericoding batch; README; the roadmap.

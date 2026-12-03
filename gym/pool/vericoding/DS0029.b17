@@ -1,10 +1,14 @@
 (module lcm_int
   (header
-    (purpose "Return a non-negative common multiple of two non-zero integers.")
-    (invariants "The result is non-negative and a multiple of both a and b.")
+    (purpose "Return the least common multiple of two non-zero integers: the least positive integer that both divide.")
+    (invariants "The result is positive and a multiple of both a and b, and the result times gcd(|a|, |b|) equals |a| times |b|, so it is their least positive common multiple.")
     (failures "None. The precondition keeps |a|, |b| and their product in i64."))
   (ghost-fn abs ((x int)) int
     (body (if (< x 0) (neg x) x)))
+  (ghost-fn gcd ((x int) (y int)) int
+    (requires (and (>= x 0) (>= y 0)))
+    (decreases y)
+    (body (if (== y 0) x (gcd y (% x y)))))
   (spec lcm_int
     (params (a i64) (b i64))
     (returns (result i64))
@@ -17,12 +21,10 @@
     (ensures
       (>= result 0)
       (== (% result a) 0)
-      (== (% result b) 0))
+      (== (% result b) 0)
+      (> result 0)
+      (== (* result (gcd (abs a) (abs b))) (* (abs a) (abs b))))
     (effects))
-  (ghost-fn gcd ((x int) (y int)) int
-    (requires (and (>= x 0) (>= y 0)))
-    (decreases y)
-    (body (if (== y 0) x (gcd y (% x y)))))
   (lemma mul_divmod (params (d int) (k int))
     (requires (!= d 0))
     (ensures (== (/ (* d k) d) k) (== (% (* d k) d) 0))
@@ -76,4 +78,12 @@
       (assert (== x (* a sa)))
       (assert (== r (* a (* ky sa))))
       (call mul_divmod a (* ky sa))
+      (assert (== (gcd u v) u))
+      (assert (== (gcd (abs a) (abs b)) u))
+      (assert (== (* r u) (* (* kx y) u)))
+      (assert (== (* (* kx y) u) (* (* u kx) y)))
+      (assert (== (* r u) (* x y)))
+      (assert (== x (abs a)))
+      (assert (== y (abs b)))
+      (assert (== (* r u) (* (abs a) (abs b))))
       (return r))))

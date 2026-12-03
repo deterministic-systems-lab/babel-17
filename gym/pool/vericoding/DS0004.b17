@@ -1,7 +1,7 @@
 (module argsort
   (header
-    (purpose "Return a vector as long as an array, whose entries that are indices of the array index its elements in ascending order.")
-    (invariants "The result is as long as the array, and among its entries that are indices of the array, the elements they index are in order.")
+    (purpose "Return the indices that sort an array in ascending order: a permutation of the array's indices.")
+    (invariants "The result is as long as the array, its entries are indices of the array with none repeated, and the elements they index are in ascending order. Indices of equal elements may come in any order.")
     (failures "Allocation failure aborts."))
   (spec argsort
     (params (a (ref (slice i64))))
@@ -12,7 +12,9 @@
         (=> (and (and (and (and (<= 0 i) (< i j)) (< j (len result)))
                       (and (<= 0 (idx result i)) (< (idx result i) (len a))))
                  (and (<= 0 (idx result j)) (< (idx result j) (len a))))
-            (<= (idx a (idx result i)) (idx a (idx result j))))))
+            (<= (idx a (idx result i)) (idx a (idx result j)))))
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len result))) (and (<= 0 (idx result i)) (< (idx result i) (len a)))))
+      (forall ((i int) (j int)) (=> (and (and (<= 0 i) (< i j)) (< j (len result))) (!= (idx result i) (idx result j)))))
     (effects alloc))
   (def argsort
     (body
@@ -23,6 +25,7 @@
         (invariant (and (<= 0 k) (<= k n)))
         (invariant (== (len r) n))
         (invariant (forall ((p int)) (=> (and (<= 0 p) (< p n)) (and (<= 0 (idx r p)) (< (idx r p) n)))))
+        (invariant (forall ((p int) (q int)) (=> (and (and (<= 0 p) (< p q)) (< q n)) (!= (idx r p) (idx r q)))))
         (invariant (forall ((p int) (q int)) (=> (and (and (<= 0 p) (< p q)) (< q k)) (<= (idx a (idx r p)) (idx a (idx r q))))))
         (invariant (forall ((p int) (q int)) (=> (and (and (<= 0 p) (< p k)) (and (<= k q) (< q n))) (<= (idx a (idx r p)) (idx a (idx r q))))))
         (decreases (- n k))

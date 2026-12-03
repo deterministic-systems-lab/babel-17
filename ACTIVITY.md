@@ -3694,7 +3694,7 @@ WP11's pool, in Phase 2. With D126 merged, 12 more of AlgoVeri's problems are po
 WP11's pool, in Phase 2, grows from vericoding's Dafny tasks, as D123 orders. 17 ports are in `gym/pool/vericoding/`, each a B17-1 module in a file named by its vericoding ID, with a reference def that verifies. D123's entry checks have run on them under the secret, with the results in `gym/pool.jsonl`. 9 enter: 8 to train on, and 1 that the split's slice holds out. The pool has 28 tasks from 47 ports, 23 to train on and 5 held out.
 
 - **Which tasks:** the harness's 17 vericoding problems that pose no test problem, posed by 22 of its tasks. Three aren't ported: `DD0172` is `DD0170` under another name, `DH0038` is `DH0030`, and `DD0378` is `DD0469` without its `requires`. Of the other 19, 17 are added and 2 set aside, below.
-- **Weak specs:** 9 of the 19 say less than their intent, the description vericoding gives or, for the five with none or only "Process input.", the method's name. A constant, an empty result or the input itself meets 8 of them, and any trade's profit meets `max_profit`. On 4 of them, the Dafny that verified, by one or two of the nine 2025 models vericoding ran, returns that answer: `LcmInt` and `BubbleSort` return 0, `strange_sort_list_helper` its input unsorted, and `maximum` k copies of its first element. The ports keep these specs as written. Their reference defs do what the intent says, so check 4 can show the gap: a mutant that verifies and answers differently is an answer the spec allows and its intent doesn't. A trivial reference would pass check 4 without testing the spec, which the first batch's rotations ruled out.
+- **Weak specs:** 9 of the 17 added say less than their intent, as does set-aside `counting_bits`, which leaves element 0 free (corrected 2026-11-29 from "9 of the 19", from Codex's review of D127). The intent is the description vericoding gives or, for the five with none or only "Process input.", the method's name. A constant, an empty result or the input itself meets 8 of them, and any trade's profit meets `max_profit`. On 4 of them, the Dafny that verified, by one or two of the nine 2025 models vericoding ran, returns that answer: `LcmInt` and `BubbleSort` return 0, `strange_sort_list_helper` its input unsorted, and `maximum` k copies of its first element. The ports keep these specs as written. Their reference defs do what the intent says, so check 4 can show the gap: a mutant that verifies and answers differently is an answer the spec allows and its intent doesn't. A trivial reference would pass check 4 without testing the spec, which the first batch's rotations ruled out.
 - **How:** five agents ported them, each in its own worktree, told not to read the secret, with D123's checks run under a made-up key. Each wrote the spec with a plain reference first and ran checks 1, 2 and 5, writing a proof only where those passed. The checks under the secret agree with the made-up key's on every port.
 - **They enter:**
 
@@ -3743,4 +3743,102 @@ WP11's pool, in Phase 2, grows from vericoding's Dafny tasks, as D123 orders. 17
 - **No compiler or harness code changed:** the batch adds ports and records.
 - **For the owner:** what to do with weak specs, whether to leave them out, strengthen them from their intent as D123 has FVAPPS's ports do, or admit them with their survivors listed as allowed; `lcm_int`, which enters with one; and bounds on `counting_bits`' and `modp`'s n. They're in the roadmap's decisions waiting.
 - **Updated:** `gym/pool/vericoding/`, `gym/pool.jsonl`; the README's status and WP11 row; the roadmap's recent work, decisions waiting, critical path and Phase 2.
+- **Interfaces touched:** none.
+
+## 2026-11-29 · D127 proposed: how the pool grows
+- **What:** the owner asked for a draft of the decision the vericoding batch's waiting items need. D127 has four rules:
+  1. a port strengthens a weak spec from its problem's intent, with checks 4 and 6 as evidence, not proof;
+  2. a sixth entry check fails a spec that a constant answer meets;
+  3. vericoding's next tasks are chosen and ordered by a stated rule;
+  4. a port may bound an input's size where check 5 needs it.
+- **Counted for it** at vericoding's commit 387cd6999679, with `gym/import_vericoding.py`'s filter:
+  - **The filter:** 952 of the 2,334 Dafny tasks have one method, no QA issue and only types B17-0 has.
+  - **Statements:** 435 of the 952 come from APPS, HumanEval and Verina, every one with a problem statement, or naming the problem it poses (corrected when D127 was built: 32 of HumanEval's 78 have only a description generated from the spec). Of the other 517, 161 have one.
+  - **Solved, and not already in the harness:** 403 of the 435 were solved by at least one of vericoding's nine models and aren't among the harness's 28.
+  - **The order:** the lowest share of the models run that solved the task first, then the shorter spec, then the ID. vericoding ran nine models on APPS's and HumanEval's tasks and eight on Verina's.
+  - **The first 50 in that order, before any is skipped:** 23 from Verina, 19 from HumanEval and 8 from APPS, none solved by more than five ninths of the models run on it.
+- **Settled in drafting:**
+  - **Hardest first, not shortest first,** as first suggested to the owner. Shortest first takes 44 of the first 50 from Verina, before any is skipped, the shortest of whose specs say as little as `SemiOrderedPermutation`'s `result >= 0`.
+  - **Check 6 as its own check, not as more mutants:** it needs no reference def, and a task that a trivial answer meets is out whatever its intent allows, so no `ALLOWED` entry should excuse one.
+  - **A bound holds at its edge,** on a size measure the write-up names, not just on one key's draws.
+  - **Check 6's candidates,** counted on the 82 tasks `gym/pool.py` checks, each value once: every one has some, and none needs more than 126 defs.
+  - **Confirmed by running it:** `(return 0)` verifies against `lcm_int`'s spec, every goal proved under D23's seeds.
+- **Codex's review** (`gpt-5.6-sol`), told not to read the secret, recounted every count from vericoding's repository. It found 25 problems. 22 are fixed:
+  - the order's measure, a share of the models run, since Verina's tasks had eight, and the first 50's sources, which only that measure gives;
+  - shortest first's count on the 403;
+  - the batch's "9 of the 19" weak specs, which is 9 of the 17 added and `counting_bits`;
+  - a trivial def's reward, 0.80, and 0.90 only where its clauses are decided;
+  - check 6: its cap, its outcome where a type has no candidate, tuples and constructors with fields, the spec's literals, slices, that it excludes a task whose intent allows a trivial answer, and that it's a search, not a proof;
+  - the alternative of more mutants, whose reasons were wrong;
+  - rule 1's operational form, the statement a name stands for, `ALLOWED` listing only survivors, and that the B17 and Dafny tasks then differ;
+  - a bound's size measure and its edge, and that the four values were measured on draws only;
+  - the batch rule, skipped tasks replaced, what replaces D123's holding out a task that poses a test-set problem, and the commit in full;
+  - the strengthened spec's new hash, and an independent review rather than one named model.
+
+  3 are kept:
+  - the first batch's Dafny sources stay in `gym/tasks/vericoding/`, where the harness reads them;
+  - whether two tasks pose the same problem stays a reviewer's judgment, recorded in the write-up, as `split.json`'s table is;
+  - the counts stay among D127's reasons, as D126's do.
+- **Codex's re-check** found 6 more, all fixed: a trivial def's 0.90, which needs it right on every held-out input; two lines here and one in the roadmap that the revision left behind; check 6's literals, counted once each; data types inside a tuple inside a field, which needed the shallow rule at any depth; and the first 50's sources, which hold only before any task is skipped, as a second re-check found shortest first's count must say too.
+- **Updated:** DECISIONS (D127) and the roadmap's decisions waiting.
+- **Not changed:** the code, the ports and the records, until D127 is accepted.
+- **Interfaces touched:** none.
+
+## 2026-12-02 · D127 built: specs strengthened, check 6, the next tasks' order and five bounds
+
+The owner accepted D127. Its four rules are built, and 12 more tasks enter the pool, so it has 40 tasks from 50 ports: 33 to train on and 7 held out. Vericoding's 19 ports all enter but `bubble_sort`, and AlgoVeri's 31 enter 22.
+
+- **Check 6** is in `gym/pool.py`: defs of the posed spec whose body returns one trivial candidate per result, tried in D127's order until one verifies.
+  - **On the 35 ports and 36 of the pool's,** those no rule changed but `bubble_sort`, it passes on every one, so the 35 still enter 17. Each def takes about 1.5 seconds to verify. The most tried is 216, on `segmenttree_build`, whose bound adds a literal.
+  - **It fails** `lcm_int` as first ported, on `(return 0)`, `partition_evens_odds` as first ported, on two empty vectors, and `bubble_sort`, on `(return 0)`.
+  - **`gym/test_pool.py`** checks that it fails `lcm_int`'s spec as first ported and passes its strengthened port. It also checks that two results with 42 candidates each, past 1,024 defs, fail it as incomplete. The made-up tasks it already had are met by `(return x)`, so they now fail check 6 too.
+- **Strengthened under rule 1,** each from the intent shown, every one entering under the secret:
+
+  | Port | Intent | What the spec now says too | Goals |
+  |---|---|---|---|
+  | `remove_element` | LeetCode 27 | i is the number of elements not equal to val, and the first i of r are those elements, in any order | 69 |
+  | `best_time_to_buy_and_sell_stock` | LeetCode 121 | the result is at least 0, and either 0 or some trade's profit | 43 |
+  | `max_profit` | its Verina statement, which says "If no profit is possible, the method should return 0" | at least every trade's profit, and either 0 or some trade's | 67 |
+  | `maximum` | HumanEval 120 | each value is in the result at most as often as in s, and each value of s above the result's smallest as often | 82 |
+  | `strange_sort_list_helper` | HumanEval 70's helper | `sorted_seq` is sorted; the source's clauses then fix `strange` | 105 |
+  | `partition_evens_odds` | its whole Verina statement | evens and odds are the input's even and odd elements, each in the input's order | 57 |
+  | `argsort` | NumPy's `argsort` | the entries are indices of a, none repeated | 90 |
+  | `lcm_int` | the least common multiple | the result is positive, and times gcd(\|a\|, \|b\|) it is \|a\| times \|b\| | 97 |
+  | `counting_bits` | LeetCode 338 | element 0 is 0 | 49 |
+
+  - **`argsort`** has one survivor whose output differs, which orders tied elements' indices the other way. A sort that isn't stable may, so it's listed in `ALLOWED`.
+  - **`partition_evens_odds`** follows the whole statement, which keeps each list in the input's order. The `.dfy` holds only its first sentence, as the importer writes it. Its "Assume there are no duplicates" isn't a `requires`, since the answer is the same either way.
+  - **`lcm_int`'s** clause through a posed `gcd` costs check 5 about Euclid's depth: 2,290 steps on two consecutive Fibonacci numbers near 10^9. It allows only the least common multiple. With g = gcd(|a|, |b|), it fixes the result at |a||b|/g, which both a and b divide. Writing |a| = g·a′ and |b| = g·b′, any positive common multiple is g·a′·t with b′ dividing t, so it is at least that.
+- **Not strengthened:** `bubble_sort`. Its intent is a link to a StackOverflow question about proving bubble sort's time complexity, which the agent couldn't fetch. It doesn't say whether n counts swaps, which equal the inversions, or comparisons, and for [1, 2, 3] they give 0 and 3. It stays out on checks 4 and 6 and is in the roadmap's decisions waiting.
+- **Bounded under rule 4,** each edge measured on the reference's checked run as check 5 runs it, the steps read from the interpreter:
+
+  | Port | Measure | Edge | Bound | Steps at the bound |
+  |---|---|---|---|---|
+  | `trial_division_naive` | n, worst at a prime | 250,006 | 100,000 | 7,999,178 at 99,991 |
+  | `sieve_method` | n | 373 | 350, lowered from 500 | 16,970,731 |
+  | `counting_bits` | n | 1,621 | 960 | 7,073,842 |
+  | `modp` | n, the same steps for any p | 998, by call depth | 998 | 32,288, at depth 1,000 |
+  | `segmenttree_build` | r − l, the same steps for any l | 16,910 | 16,000 | 18,841,155 |
+
+  - **`counting_bits`' reference** now evaluates one `forall` over the prefix each pass, not three, so it costs about 7.7n² steps against 22n². Its bound stays at the first reference's edge, 960, so a reply whose invariants cost that much still fits.
+  - **`modp`'s reference,** square-and-multiply, is now proved, with 158 goals. Its header no longer names an algorithm. At n = 999 its run, which evaluates the `ensures` inside its own frame, reaches depth 1,001.
+  - **`segmenttree_build`'s bound,** as `(<= (- r l) 16000)`, doesn't narrow D88's draws, so every kept range has at most 10 keys. As `(<= r (+ l 16000))` it would draw ranges up to 16,000, each costing a reply's scoring nearly 20M steps. It's kept as written, and added to the roadmap's item on draws.
+- **The next tasks:** `gym/import_vericoding.py --order` lists the 403 candidates in D127's order, and `--pool ID ...` writes their Dafny sources beside their ports, each with its whole description.
+  - **The harness's 28 task files** come out of the reworked importer byte for byte as committed.
+  - **The first 50** are 23 from Verina, 19 from HumanEval and 8 from APPS, before any is skipped.
+  - **A correction to D127:** 32 of HumanEval's 78 candidates, 21 of the 403 and 11 of the first 50 have only a description generated from the spec. Their intent is the HumanEval prompt their source ID names, as rule 1 allows, and D127 now says so.
+- **How:**
+  - **Four agents,** each in its own worktree and told not to read the secret, strengthened and bounded the ports, with `gym/pool.py --try` running the six checks under a made-up key. Their worktrees were cut from main, so three moved theirs forward to this branch, a fast-forward with no commit, and one ran this checkout's `pool.py` on its files.
+  - **The checks under the secret** agree with the made-up key's on every port.
+  - **`pool.py --try`** replaces the porting script the batches used. It was lost when the scratchpad was cleared, as were the three ports set aside on a bound. Those three were rebuilt by replaying their agents' recorded edits, and each verified as it had before.
+- **Tests:** `gym/test_pool.py`, `gym/test_split.py` ("40 problems held out, 48 to train on") and `gym/test_harness.py` pass.
+- **Codex's review** (`gpt-5.6-sol`), told not to read the secret, found the 13 changed specs say what their intents do, with each bound in its header. It found 5 problems, 4 fixed:
+  - `--try --skip-mutants` printed `enters` though check 4 hadn't run, and now says it was skipped;
+  - `--order` and `--pool` took any vericoding commit, and now refuse all but D127's;
+  - D127's count of check 6's defs, written before the build, read as if current;
+  - its note on HumanEval's generated descriptions said they all read "Process input.", which 5 of the 32 do.
+
+  The fifth is kept: check 6's cap counts combinations before tier 0 drops any, as D127 says ("the combinations pass 1,024").
+- **Codex's re-check** confirmed two of the fixes and found that the first fix had broken `--try`. Its verdict ignored check 4 even in a full run, and the JSON still read `"enters": true` when check 4 was skipped. Both are fixed: a full run counts check 4, and a skipped one leaves `enters` null. D127's cost line still gave 126 as the most defs, and now gives 216, as built. It still disagrees on the cap, which stays as D127 states it.
+- **Updated:** DECISIONS (D127 accepted and as built; D123's heading), `gym/pool.py`, `gym/test_pool.py`, `gym/import_vericoding.py`, `gym/pool/`, `gym/pool.jsonl`, `gym/pool-ports.jsonl`; the README's status and WP11 row; the roadmap's recent work, decisions waiting, critical path and Phase 2.
 - **Interfaces touched:** none.
