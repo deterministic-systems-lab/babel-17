@@ -1,8 +1,16 @@
 (module remove_element
   (header
-    (purpose "Return a vector as long as the input, of at most 100 elements, and an index i such that no element at a position strictly between 0 and i equals val, when i is within the vector.")
-    (invariants "The result vector has the input's length, and no element strictly between position 0 and position i equals val when i is within it.")
+    (purpose "Remove every occurrence of val from nums, a vector of at most 100 elements: return a vector r as long as nums, whose first i elements are the elements of nums not equal to val in any order, and their number i. What r holds from position i on is left open.")
+    (invariants "r has nums's length. i is the length of without(nums, val), the elements of nums not equal to val, and i is at most r's length. r's first i elements are the same multiset as without(nums, val). No element strictly between position 0 and position i equals val when i is within r.")
     (failures "None. The precondition bounds the length by 100 and the elements and val by small non-negative values, so every count and index fits in i64."))
+  (ghost-fn without ((s (seq int)) (x int)) (seq int)
+    (decreases (len s))
+    (body
+      (if (== (len s) 0)
+        (seq-lit)
+        (if (== (last s) x)
+          (without (take s (- (len s) 1)) x)
+          (concat (without (take s (- (len s) 1)) x) (seq-lit (last s)))))))
   (spec remove_element
     (params (nums (vec i64)) (val i64))
     (returns (r (vec i64)) (i i64))
@@ -12,7 +20,10 @@
       (and (<= 0 val) (<= val 100)))
     (ensures
       (== (len r) (len nums))
-      (forall ((j int)) (=> (and (and (< 0 j) (< j i)) (< i (len r))) (!= (idx r j) val))))
+      (forall ((j int)) (=> (and (and (< 0 j) (< j i)) (< i (len r))) (!= (idx r j) val)))
+      (== i (len (without nums val)))
+      (<= i (len r))
+      (== (multiset (take r i)) (multiset (without nums val))))
     (effects))
   (def remove_element
     (body
@@ -24,11 +35,20 @@
         (invariant (== (len v) (len nums)))
         (invariant (forall ((q int)) (=> (and (<= 0 q) (< q k)) (!= (idx v q) val))))
         (invariant (forall ((q int)) (=> (and (<= p q) (< q (len v))) (== (idx v q) (idx nums q)))))
+        (invariant (== k (len (without (take nums p) val))))
+        (invariant (== (multiset (take v k)) (multiset (without (take nums p) val))))
         (decreases (- (len v) p))
+        (assert (== (take (take nums (+ p 1)) p) (take nums p)))
+        (assert (== (last (take nums (+ p 1))) (idx nums p)))
         (if (!= (idx v p) val)
           (block
+            (assert (== (without (take nums (+ p 1)) val) (concat (without (take nums p) val) (seq-lit (idx nums p)))))
+            (ghost-let w0 (seq int) (take v k))
             (set-idx v k (idx v p))
+            (assert (== (take v k) w0))
+            (assert (== (take v (+ k 1)) (concat w0 (seq-lit (idx nums p)))))
             (set k (+ k 1)))
-          (block))
+          (assert (== (without (take nums (+ p 1)) val) (without (take nums p) val))))
         (set p (+ p 1)))
+      (assert (== (take nums p) nums))
       (return v k))))
