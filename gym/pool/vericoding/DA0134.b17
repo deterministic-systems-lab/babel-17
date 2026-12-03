@@ -1,0 +1,45 @@
+(module solve
+  (header
+    (purpose "Given integers n and k, return the smallest integer x such that x > n and x is divisible by k.")
+    (invariants "The result is greater than n and divisible by k, and no integer strictly between n and the result is divisible by k.")
+    (failures "None. The precondition requires n >= 1 and 1 <= k <= 1000000, and the result to fit in i64."))
+  (ghost-fn is_correct_result ((n int) (k int) (result int)) bool
+    (requires (> k 0))
+    (body (and (and (> result n) (== (% result k) 0)) (forall ((x int)) (=> (and (< n x) (< x result)) (!= (% x k) 0))))))
+  (spec solve
+    (params (n i64) (k i64))
+    (returns (result i64))
+    (requires (>= n 1) (> k 0) (<= k 1000000) (in_i64 (* (+ (/ n k) 1) k)))
+    (ensures (is_correct_result n k result))
+    (effects))
+  (lemma mul_le (params (a int) (b int) (c int))
+    (requires (<= a b) (>= c 0))
+    (ensures (<= (* a c) (* b c)))
+    (body (assert (>= (* (- b a) c) 0))))
+  (lemma mul_mod (params (g int) (x int))
+    (requires (!= g 0))
+    (ensures (== (/ (* g x) g) x) (== (% (* g x) g) 0))
+    (body))
+  (lemma no_multiple (params (n int) (k int) (q int) (x int))
+    (requires (>= k 1) (<= (* q k) n) (< n x) (< x (* (+ q 1) k)))
+    (ensures (!= (% x k) 0))
+    (body
+      (if (== (% x k) 0)
+        (block
+          (ghost-let m int (/ x k))
+          (assert (== x (* m k)))
+          (if (<= m q) (block (call mul_le m q k) (assert false)) (block))
+          (call mul_le (+ q 1) m k)
+          (assert false))
+        (block))))
+  (def solve
+    (body
+      (let q i64 (/ n k))
+      (assert (<= (* q k) n))
+      (assert (< n (+ (* q k) k)))
+      (assert (== (* (+ q 1) k) (+ (* q k) k)))
+      (call mul_mod k (+ q 1))
+      (forall ((x int)) (call no_multiple n k q x))
+      (let r i64 (* (+ q 1) k))
+      (assert (is_correct_result n k r))
+      (return r))))
