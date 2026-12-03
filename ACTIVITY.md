@@ -3938,3 +3938,79 @@ The first 50 tasks in D127's order are ported. 45 are added to `gym/pool/vericod
 - **Tests:** `gym/test_pool.py`, `gym/test_split.py` ("40 problems held out, 48 to train on") and `gym/test_harness.py` pass.
 - **Updated:** `gym/pool/vericoding/`, `gym/pool.jsonl`, `gym/import_vericoding.py`, `gym/harness.py`; the README's status and WP11 row; the roadmap's recent work, decisions waiting, critical path and Phase 2.
 - **Interfaces touched:** none.
+
+## 2026-12-03 · D127's second batch: 50 more of vericoding's tasks, 42 in the pool
+
+The next 50 tasks in D127's order are ported. 42 are added to `gym/pool/vericoding/`, each beside its Dafny source and with a reference def that verifies. All 42 enter under the secret: 40 to train on and 2 held out. 8 are set aside. The pool has 127 tasks from 137 ports: 115 to train on and 12 held out.
+
+- **Which tasks:** the 76th to the 140th in `--order`, less 15 that pose a problem the test set or the pool poses (rule 3). The 50 are 38 from APPS, 5 from HumanEval and 7 from Verina. Skipped:
+  - **5 for a test-set problem:**
+    - `sum_product`, HumanEval/8, whose sum is `sum`'s answer;
+    - `FindFirstOccurrence`, a key's first index in a sorted array: `binary_search`, as `LastPosition` was;
+    - `MinArray`, the smallest element's value: `min_index`;
+    - APPS 4681, the n-th Lucas number, `fib`'s recurrence from other first terms: `fib`;
+    - `below_zero`, HumanEval/3: `prefix_sums`, as `BelowZero` was.
+  - **10 for a pool problem:**
+    - APPS 113, the least multiple of n ending in k zeros, APPS 4297, the least common multiple of 2 and N, and APPS 4183, the least common multiple of a list: `lcm_int`;
+    - APPS 1346, a coefficient of two polynomials' product not divisible by p: `polymul_naive`, whose product it reads;
+    - `TrapRainWater`: `rain`;
+    - `IsPrime`: `trial_division_naive`;
+    - `HasCommonElement`, whether two arrays' intersection is empty: `intersect1d`;
+    - `SwapFirstAndLast`: `swap`, of elements i and j;
+    - `TwoSum`, the indices of two elements with a given sum: `pairs_sum_to_zero`, which asks whether two sum to 0;
+    - `encode_cyclic`, HumanEval/38 as `decode_cyclic` is.
+  - **Codex judged them on its own** and skipped 14, of which 13 are mine. It skipped APPS 1346 and took APPS 4681, where I'd done the reverse. Both are skipped, since rule 3 leans toward skipping, so the batch reaches the 140th task.
+- **7 specs were weak and are strengthened under rule 1,** each from the intent shown:
+
+  | Port | Intent | What the spec now says too | Goals |
+  |---|---|---|---|
+  | APPS 1357 | "find the minimum time to complete m tasks in sequence" | the result is the sum of each task's clockwise distance from the last, starting at house 1 | 54 |
+  | APPS 1909 | "find the starting task that minimizes total telling off power" | no start's total is less than the result's; ties are all allowed | 151 |
+  | APPS 475 | "Count the number of ways ... modulo 998,244,353" | the result is m·(m−1)^k·C(n−1, k) mod 998,244,353, the source's own formula, which its spec didn't use | 314 |
+  | APPS 4615 | "Find the sugar water mixture with maximum density" | no mixture the operations make is denser, compared exactly; ties are all allowed | 333 |
+  | `solution` | Verina: "the total sum of squared distinct counts for all subarrays" | the result is that sum | 79 |
+  | `nth_ugly_number` | Verina: "return the nth one. The first ugly number is 1" | the result is ugly, and n − 1 ugly numbers are below it | 119 |
+  | `semi_ordered_permutation` | Verina: "the minimum number of adjacent swaps needed to make the array semi-ordered" | for a permutation of 1..n, the result is 1's index plus n − 1 less n's index, less 1 if 1 comes after n | 46 |
+
+  - **On 3 of them, vericoding's Dafny solution gives an answer the intent rules out:** APPS 1909's returns 1, APPS 4615's pure water, and `solution`'s the array's sum.
+  - **APPS 4615's** source has a clause that holds for any answer: some number of water units dissolves the sugar. The port pins that number to the mixture's own water, so the clause states the statement's "E grams sugar can dissolve per 100 grams water". The preamble's `Density` divides as integers and would tie densities such as 10.2% and 10.8%, so the port compares exactly.
+  - **`semi_ordered_permutation`'s** statement defines the answer only for a permutation, so elsewhere the spec keeps the source's `result >= 0`. A `requires` would leave check 5 almost no inputs. Its two check 4 survivors differ only on arrays that aren't permutations, and are allowed.
+  - **`nth_ugly_number`'s** test for an ugly number comes from vericoding's solution, as its preamble has none.
+  - **Checked against brute force** by the agents: APPS 475's formula for n ≤ 5 and m ≤ 3, and `semi_ordered_permutation`'s for every permutation up to n = 6.
+- **8 are bounded under rule 4,** each edge measured on the reference's checked run as check 5 runs it:
+
+  | Port | Measure | Edge | Bound | Steps at the bound |
+  |---|---|---|---|---|
+  | APPS 73 | c, worst with one page gained a day | 999, by call depth | 999 | 80,963 at depth 1,000 |
+  | APPS 1312 | m | 998, by call depth | 998 | 94,884 at depth 1,000 |
+  | APPS 475 | n, worst with k near n/2 | 843 | 800 | 17,995,828 |
+  | APPS 201 | c, worst with both weights 1 | 580 | 500 | 14,895,871 |
+  | APPS 625 | n | 999, by call depth | 999 | 20,528 at depth 1,000 |
+  | APPS 4216 | n, worst at numbers with many divisors | 254,099 | 100,000 | 7,909,608 at 99,960 |
+  | APPS 673 | k, worst with n a multiple of k | 1,538,458 | 1,000,000 | 13,000,038 |
+  | `nth_ugly_number` | n | 85, by call depth | 63 | 115,708 |
+
+  - **APPS 475, 201 and 4216** are bounded below their edges, as `counting_bits` is, so a reply whose loop invariants cost more than the reference's still fits.
+  - **`nth_ugly_number`'s** bound is below its edge because the reference's overflow proof uses the nth ugly number being at most 2^(n−1).
+  - **APPS 73's** source already has c ≤ 1,000. Only c = 1,000 with its worst other inputs exceeds call depth 1,000, about one draw in 20 million, so the bound is needed under some keys, not under the made-up ones.
+- **The other 35 enter as their Dafny specs say,** with B17's forms and D60's ranges: `insert_delimiter`, `triples_sum_to_zero`, `incr_list`, `will_it_fly`, `smallest_change`, `first_even_odd_difference`, `is_even`, `has_close_elements`, `copy`, and APPS 4347, 1361, 1850, 181, 1578, 1617, 5, 2425, 4482, 235, 73, 2086, 4216, 162, 4430, 673, 648, 201, 185, 625, 65, 967, 1312, 703, 4111 and 520.
+- **A count beside a vector, from the first batch:** four of its tasks were set aside because D88 draws a count n before the vector whose length must equal it, so the two rarely agree. D88 draws parameters in order, and an `i64` within the range its leading `requires` give it with the earlier ones drawn. With the vector first, `(== (len a) n)` fixes n. On APPS 864, check 5 then keeps 25 inputs, against 4. Ten of this batch's ports take their vectors first: APPS 2086, 4482, 967, 1909, 4111, 1850, 1357, 162, 4430 and 520.
+- **Set aside, not added, all 8 from APPS:**
+  - **APPS 1623's Dafny spec contradicts its statement.** Its maximum doubles every element, 2^(r−1)·(2^n − 1), where the statement's is (2^r − 1) + (n − r)·2^(r−1): for n = 4 and l = r = 2 it gives 30, and the answer is 7. Its port passes all six checks, but poses the wrong problem, so it joins APPS 2486 in the decisions waiting.
+  - **APPS 1797's statement reads two ways:** whether the changed p must still be a permutation, as in Codeforces 884C and the preamble's cycle functions, or not. On p = [1, 2, 3] the answers are 5 and 6. Its Dafny spec says only `result > 0`, which check 6 shows `1` meets, and rule 1 doesn't choose a reading.
+  - **APPS 4491, 1289, 2377 and 1461 fail check 5,** which keeps 10, 3, 6 and 3 of 25 inputs. Each takes two vectors that must have the same length, or elements in a narrow range, and D88 draws vector elements without reading the `requires`, so no order of parameters helps. APPS 2377's and 1461's specs were weak and are strengthened, and their references verify.
+  - **APPS 792's strengthened spec can't be decided by check 5.** It quantifies over every deposit schedule, and a deposit's only bound is the limit d, which the draws take up to 2^63. Its source's only clause allowed any result from −1 up, and vericoding's solution returns 0.
+  - **APPS 826 passes every check but 4,** which would take about 18 hours. Its bound of n ≤ 10^10 is where check 5 needs one, but check 4's property tests draw n that large too, and drop each input only after it uses its 1M steps. That's the question `get_odd_collatz`'s bound raised, and it joins it in the decisions waiting.
+  - **Their ports are kept outside the repository,** and their Dafny sources aren't committed. `--pool` writes the sources again.
+- **Other deviations from the Dafny specs,** beyond B17's forms and D60's ranges:
+  - **Predicates written out:** 24 of the 26 APPS ports whose source requires a predicate state its conditions as `requires`, so the draws read the ranges. APPS 65 and 2425 call theirs, which range no `i64`.
+  - **Functions the source calls but doesn't define,** defined from vericoding's solution or as their names say: `factorial` in APPS 4347, `MinIndex` in APPS 967, `abs` in APPS 5 and `min` in APPS 185.
+  - **Guard conjuncts a clause already implies,** so a checked run can bound a quantifier: in APPS 1617, 201, 4216 and 4615.
+  - **Split:** APPS 1617's `forall v :: v in result <==> exists d …` into its two directions, since check 5 can't decide the whole. APPS 520's `result == S / n`, where S may be negative, into `result·n ≤ S < (result + 1)·n`, the floor Dafny's division gives.
+  - **Renamed:** `copy`'s parameter `len`, a B17 name, as `length`, and APPS 201's capitals in lower case.
+- **Draws:** under made-up keys, 22 of APPS 967's 25 kept inputs have n = 1, since a permutation of 1..n is rarely drawn, and 75–90% of APPS 1850's have n = 1. `copy` keeps 46 to 54 of 10,000 draws, so another key could keep fewer than 25; under the secret it keeps 25. Check 4 on APPS 4216 takes about 48 minutes, since most of its property tests' draws use their 1M steps. These join the roadmap's item on draws.
+- **How:** as for the first batch. `--pool` wrote the 50 sources, and ten agents ported five each, in their own worktrees, told not to read the secret. The brief now says to take a vector before its count and to write a range predicate out. The checks under the secret agree with the made-up keys' on every port.
+- **Codex's review** (`gpt-5.6-sol`), told not to read the secret, found every added clause and every header faithful. It found three D60 ranges that exclude more than the computation needs: APPS 1850's over every pair of points and awards, APPS 2086's over the suffix sums, and `semi_ordered_permutation`'s length at most 2^62. They're kept, as the first batch's were. It also questioned `nth_ugly_number`'s bound below its edge, above.
+- **Tests:** `gym/test_pool.py`, `gym/test_split.py` ("40 problems held out, 48 to train on") and `gym/test_harness.py` pass.
+- **Updated:** `gym/pool/vericoding/`, `gym/pool.jsonl`, `gym/pool.py`'s allowed survivors; the README's WP11 row; the roadmap's recent work, decisions waiting, critical path and Phase 2.
+- **Interfaces touched:** none.
