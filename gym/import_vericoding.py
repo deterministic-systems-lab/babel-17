@@ -63,9 +63,10 @@ def write(src, t, by, commit, out, whole=False):
     """t as a task file in out: its intent, the description's first sentence or, if whole, all of it;
     its source, frozen preamble and signature, and the solving model's code. Returns the path, the
     preamble and the solution."""
-    done = (src / "vericoded" / f"{t['id']}_vericoded.dfy").read_text()
+    done = src / "vericoded" / f"{t['id']}_vericoded.dfy"
+    done = done.read_text() if done.exists() else ""  # 29 of the pool's APPS candidates have none
     solution = "\n\n".join(p for p in (section(done, "vc-helpers"), section(done, "vc-spec"),
-                                        section(done, "vc-code")) if p)
+                                        section(done, "vc-code")) if p) or "// none in vericoding's repository"
     preamble = ghost("\n\n".join(t[s].strip() for s in ("vc-preamble", "vc-helpers", "vc-postamble")
                                  if t[s].strip()))
     first = t["vc-description"] if whole else re.split(r"(?<=\.)\s", t["vc-description"].strip(), maxsplit=1)[0]

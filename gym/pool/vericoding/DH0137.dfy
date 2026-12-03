@@ -1,0 +1,53 @@
+// intent: The task is to find the largest index in an array of distinct integers where an element is smaller than the element immediately before it. If no such index exists (i.e., the array is non-decreasing), return -1. The implementation should scan from right to left to efficiently find the largest such index.
+// difficulty: vericoding
+// source: vericoding 387cd6999679 DH0137 (humaneval humaneval_135; MIT), solved by 4 of 9 models
+//== preamble
+ghost predicate ValidInput(arr: seq<int>) {
+    forall i, j :: 0 <= i < j < |arr| ==> arr[i] != arr[j]
+}
+
+ghost predicate HasDecreaseAt(arr: seq<int>, i: int) {
+    1 <= i < |arr| && arr[i] < arr[i-1]
+}
+
+ghost predicate IsLargestDecreaseIndex(arr: seq<int>, result: int) {
+    HasDecreaseAt(arr, result) && 
+    (forall j :: result < j < |arr| ==> arr[j] >= arr[j-1])
+}
+
+ghost predicate IsNonDecreasing(arr: seq<int>) {
+    forall i :: 1 <= i < |arr| ==> arr[i] >= arr[i-1]
+}
+//== signature
+method can_arrange(arr: seq<int>) returns (result: int)
+    requires ValidInput(arr)
+    ensures result == -1 || (0 < result < |arr|)
+    ensures result == -1 ==> IsNonDecreasing(arr)
+    ensures result != -1 ==> IsLargestDecreaseIndex(arr, result)
+    ensures result != -1 ==> (exists i :: HasDecreaseAt(arr, i))
+//== solution
+method can_arrange(arr: seq<int>) returns (result: int)
+    requires ValidInput(arr)
+    ensures result == -1 || (0 < result < |arr|)
+    ensures result == -1 ==> IsNonDecreasing(arr)
+    ensures result != -1 ==> IsLargestDecreaseIndex(arr, result)
+    ensures result != -1 ==> (exists i :: HasDecreaseAt(arr, i))
+
+{
+  if |arr| <= 1 {
+    return -1;
+  }
+  
+  var i := |arr| - 1;
+  while i >= 1
+    invariant 0 <= i <= |arr| - 1
+    invariant forall j :: i < j < |arr| ==> arr[j] >= arr[j-1]
+  {
+    if arr[i] < arr[i-1] {
+      return i;
+    }
+    i := i - 1;
+  }
+  
+  return -1;
+}
