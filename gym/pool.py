@@ -48,6 +48,8 @@ import verify as V
 ALLOWED = {
     "b17/min_index": {"(< (idx a i) (idx a m)) -> (<= (idx a i) (idx a m)) at 2.3.6.1": "the last smallest element, not the first"},
     "b17-1/longest_palindrome_substring": {"(> n best_len) -> (>= n best_len) at 2.5.8.9.1.2": "the last longest palindrome, not the first"},
+    "pool/vericoding/DS0004": {"(< (idx a (idx r j)) (idx a (idx r m))) -> (<= (idx a (idx r j)) (idx a (idx r m))) at 2.4.11.8.1":
+                               "tied elements' indices in the other order, as an argsort that isn't stable may give"},
 }
 
 TRIVIAL_MAX = 1024  # check 6's defs, past which it can't be complete (D127)
