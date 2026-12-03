@@ -3753,7 +3753,7 @@ WP11's pool, in Phase 2, grows from vericoding's Dafny tasks, as D123 orders. 17
   4. a port may bound an input's size where check 5 needs it.
 - **Counted for it** at vericoding's commit 387cd6999679, with `gym/import_vericoding.py`'s filter:
   - **The filter:** 952 of the 2,334 Dafny tasks have one method, no QA issue and only types B17-0 has.
-  - **Statements:** 435 of the 952 come from APPS, HumanEval and Verina, every one with a problem statement. Of the other 517, 161 have one.
+  - **Statements:** 435 of the 952 come from APPS, HumanEval and Verina, every one with a problem statement, or naming the problem it poses (corrected when D127 was built: 32 of HumanEval's 78 have only a description generated from the spec). Of the other 517, 161 have one.
   - **Solved, and not already in the harness:** 403 of the 435 were solved by at least one of vericoding's nine models and aren't among the harness's 28.
   - **The order:** the lowest share of the models run that solved the task first, then the shorter spec, then the ID. vericoding ran nine models on APPS's and HumanEval's tasks and eight on Verina's.
   - **The first 50 in that order, before any is skipped:** 23 from Verina, 19 from HumanEval and 8 from APPS, none solved by more than five ninths of the models run on it.
