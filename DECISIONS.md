@@ -2145,13 +2145,13 @@ D1–D11 come from the design spec, *MFL: A Machine-First Language — Design Sp
     - **Rule 1:** 9 weak specs are strengthened, 8 from the first batch and `counting_bits`, each to the one answer, or the answers, its problem allows. `lcm_int` states the least common multiple through a posed `gcd`, which costs check 5 about Euclid's depth. `bubble_sort` stays as it is and out: its intent, a question about proving bubble sort's time complexity, doesn't say whether n counts swaps or comparisons, and check 6 fails it, since `(return 0)` verifies.
     - **Rule 4,** each edge measured on the reference's checked run:
 
-      | Port | Measure | Worst input | Edge | Bound | Steps at the bound |
+      | Port | Measure | Worst of the other inputs | Edge | Bound | Steps at the bound |
       |---|---|---|---|---|---|
-      | `trial_division_naive` | n | a prime | 250,006 | 100,000 | 7,999,178 at 99,991 |
-      | `sieve_method` | n | any | 373 | 350, lowered from 500 | 16,970,731 |
-      | `counting_bits` | n | any | 1,621 | 960 | 7,073,842 |
-      | `modp` | n | any p | 998, by call depth | 998 | 32,288, depth 1,000 |
-      | `segmenttree_build` | r − l | any l | 16,910 | 16,000 | 18,841,155 |
+      | `trial_division_naive` | n | none; a prime n is worst | 250,006 | 100,000 | 7,999,178 at 99,991 |
+      | `sieve_method` | n | none | 373 | 350, lowered from 500 | 16,970,731 |
+      | `counting_bits` | n | none | 1,621 | 960 | 7,073,842 |
+      | `modp` | n | none: steps don't depend on p | 998, by call depth | 998 | 32,288, depth 1,000 |
+      | `segmenttree_build` | r − l | none: steps don't depend on l | 16,910 | 16,000 | 18,841,155 |
 
       `counting_bits`' rewritten reference costs about 7.7n² steps against the first one's 22n². Its bound stays at 960, the first one's edge, so a reply whose invariants cost as much still fits. `segmenttree_build`'s bound, as `(<= (- r l) 16000)`, doesn't narrow D88's draws, so every kept range has at most 10 keys.
     - **Check 6** passes on the 35 ports and on every pool port but `bubble_sort`.
