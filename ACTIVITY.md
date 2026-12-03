@@ -3839,5 +3839,6 @@ The owner accepted D127. Its four rules are built, and 12 more tasks enter the p
   - its note on HumanEval's generated descriptions said they all read "Process input.", which 5 of the 32 do.
 
   The fifth is kept: check 6's cap counts combinations before tier 0 drops any, as D127 says ("the combinations pass 1,024").
+- **Codex's re-check** confirmed two of the fixes and found that the first fix had broken `--try`. Its verdict ignored check 4 even in a full run, and the JSON still read `"enters": true` when check 4 was skipped. Both are fixed: a full run counts check 4, and a skipped one leaves `enters` null. D127's cost line still gave 126 as the most defs, and now gives 216, as built. It still disagrees on the cap, which stays as D127 states it.
 - **Updated:** DECISIONS (D127 accepted and as built; D123's heading), `gym/pool.py`, `gym/test_pool.py`, `gym/import_vericoding.py`, `gym/pool/`, `gym/pool.jsonl`, `gym/pool-ports.jsonl`; the README's status and WP11 row; the roadmap's recent work, decisions waiting, critical path and Phase 2.
 - **Interfaces touched:** none.

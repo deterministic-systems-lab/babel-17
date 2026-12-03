@@ -182,13 +182,13 @@ def main(argv):
         path = Path(argv[1]).resolve()
         out = entry(h.load_b17_task(path, 1, f"pool/{path.parent.name}"), b"made-up key, not the secret", S.load())
         if skip:
-            out[4] = {"pass": None, "skipped": True}
+            out[4], out["enters"] = {"pass": None, "skipped": True}, None
         print(json.dumps(out))
         for k in range(1, 7):
             verdict = {True: "pass", False: "FAIL", None: "skipped"}[out[k]["pass"]]
             print(f"check {k}: {verdict} {json.dumps({a: b for a, b in out[k].items() if a != 'differ'})[:600]}")
-        others = all(out[k]["pass"] for k in range(1, 7) if k != 4)
-        print("doesn't enter" if not others else "enters but for check 4, which was skipped" if skip else "enters")
+        ok = all(out[k]["pass"] for k in range(1, 7) if not (skip and k == 4))
+        print("doesn't enter" if not ok else "enters but for check 4, which was skipped" if skip else "enters")
         return
     split, key = S.load(), S.secret()
     S.check_secret(key, split)

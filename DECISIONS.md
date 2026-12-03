@@ -2172,7 +2172,7 @@ D1–D11 come from the design spec, *MFL: A Machine-First Language — Design Sp
   - **Vericoding's other sources first:** most of their tasks have no statement to strengthen from.
 - **Cost:**
   - **Ports say more than their sources,** and each addition needs review against the intent.
-  - **Check 6 verifies up to 1,024 defs a task,** each with a body of one `return`. Today's tasks need at most 126.
+  - **Check 6 verifies up to 1,024 defs a task,** each with a body of one `return`. When D127 was written, tasks needed at most 126, and as built at most 216.
   - **Tasks a trivial answer meets are out,** even where the intent allows it.
   - **Five specs narrow their inputs** below what their sources admit.
 - **Touches:** D31; D59; D88; D121; D123; WP11; `gym/pool.py`, `gym/test_pool.py`, `gym/import_vericoding.py`; `gym/pool/`, `gym/pool.jsonl`, `gym/pool-ports.jsonl`; ACTIVITY.md's first vericoding batch; README; the roadmap.
