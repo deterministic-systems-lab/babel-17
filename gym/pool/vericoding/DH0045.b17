@@ -1,0 +1,33 @@
+(module pairs_sum_to_zero
+  (header
+    (purpose "Decide whether a list of integers has two elements, at different positions, that sum to zero.")
+    (invariants "The result is true exactly when there are positions i < j whose elements sum to zero.")
+    (failures "None. The precondition keeps the sum of every two elements at different positions in i64."))
+  (ghost-fn has_pair_sum_to_zero ((l (seq int))) bool
+    (body (exists ((i int) (j int)) (and (and (and (<= 0 i) (< i j)) (< j (len l))) (== (+ (idx l i) (idx l j)) 0)))))
+  (spec pairs_sum_to_zero
+    (params (l (ref (slice i64))))
+    (returns (result bool))
+    (requires (forall ((i int) (j int)) (=> (and (and (<= 0 i) (< i j)) (< j (len l))) (in_i64 (+ (idx l i) (idx l j))))))
+    (ensures (== result (has_pair_sum_to_zero l)))
+    (effects))
+  (def pairs_sum_to_zero
+    (body
+      (let n i64 (len l))
+      (let-mut i i64 0)
+      (while (< i n)
+        (invariant (and (<= 0 i) (<= i n)))
+        (invariant (forall ((x int) (y int)) (=> (and (and (<= 0 x) (< x i)) (and (< x y) (< y n))) (!= (+ (idx l x) (idx l y)) 0))))
+        (decreases (- n i))
+        (let-mut j i64 (+ i 1))
+        (while (< j n)
+          (invariant (and (< i j) (<= j n)))
+          (invariant (forall ((y int)) (=> (and (< i y) (< y j)) (!= (+ (idx l i) (idx l y)) 0))))
+          (decreases (- n j))
+          (if (== (+ (idx l i) (idx l j)) 0)
+            (block (assert (has_pair_sum_to_zero l)) (return true))
+            (block))
+          (set j (+ j 1)))
+        (set i (+ i 1)))
+      (assert (not (has_pair_sum_to_zero l)))
+      (return false))))

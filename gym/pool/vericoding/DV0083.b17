@@ -1,0 +1,17 @@
+(module is_divisible_by_11
+  (header
+    (purpose "Decide whether an integer n is divisible by 11.")
+    (invariants "The result is true exactly when k * 11 = n for some integer k, which can only be n / 11.")
+    (failures "None."))
+  (spec is_divisible_by_11
+    (params (n i64))
+    (returns (result bool))
+    (ensures (== result (exists ((k int)) (and (== k (/ n 11)) (== (* k 11) n)))))
+    (effects))
+  (def is_divisible_by_11
+    (body
+      (if (== (% n 11) 0)
+        (block
+          (assert (== (* (/ n 11) 11) n))
+          (return true))
+        (return false)))))

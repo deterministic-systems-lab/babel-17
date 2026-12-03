@@ -1,0 +1,16 @@
+(module replace_greater
+  (header
+    (purpose "Return a new array in which every element of arr greater than the threshold k is replaced by -1, and every other element is unchanged.")
+    (invariants "The result is as long as arr. At each index i, the result holds -1 where arr[i] > k, and arr[i] where arr[i] <= k.")
+    (failures "None. Allocation failure aborts."))
+  (spec replace_greater
+    (params (arr (ref (slice i64))) (k i64))
+    (returns (result (vec i64)))
+    (ensures
+      (== (len result) (len arr))
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len arr))) (=> (> (idx arr i) k) (== (idx result i) -1))))
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len arr))) (=> (<= (idx arr i) k) (== (idx result i) (idx arr i))))))
+    (effects alloc))
+  (def replace_greater
+    (body
+      (return (seq-build (len arr) (fn (i) (if (> (idx arr i) k) -1 (idx arr i))))))))

@@ -1,0 +1,36 @@
+(module count_less_than
+  (header
+    (purpose "Count how many numbers in an array are less than a threshold.")
+    (invariants "The result is non-negative and equals count_less_than_spec(numbers, threshold), the number of elements of numbers less than threshold.")
+    (failures "None."))
+  (ghost-fn count_less_than_spec ((numbers (seq int)) (threshold int)) int
+    (decreases (len numbers))
+    (body
+      (if (== (len numbers) 0)
+        0
+        (if (< (idx numbers 0) threshold)
+          (+ 1 (count_less_than_spec (drop numbers 1) threshold))
+          (count_less_than_spec (drop numbers 1) threshold)))))
+  (spec count_less_than
+    (params (numbers (ref (slice i64))) (threshold i64))
+    (returns (result i64))
+    (ensures
+      (>= result 0)
+      (== result (count_less_than_spec numbers threshold)))
+    (effects))
+  (def count_less_than
+    (body
+      (let-mut c i64 0)
+      (let-mut i i64 (len numbers))
+      (while (> i 0)
+        (invariant (and (<= 0 i) (<= i (len numbers))))
+        (invariant (and (<= 0 c) (<= c (- (len numbers) i))))
+        (invariant (== c (count_less_than_spec (drop numbers i) threshold)))
+        (decreases i)
+        (let j i64 (- i 1))
+        (assert (== (drop (drop numbers j) 1) (drop numbers i)))
+        (assert (== (idx (drop numbers j) 0) (idx numbers j)))
+        (if (< (idx numbers j) threshold) (set c (+ c 1)) (block))
+        (set i j))
+      (assert (== (drop numbers 0) numbers))
+      (return c))))

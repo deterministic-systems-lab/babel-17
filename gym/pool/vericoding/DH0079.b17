@@ -1,0 +1,36 @@
+(module is_cube
+  (header
+    (purpose "Decide whether a natural number n is the cube of an integer.")
+    (invariants "The result is true exactly when n = k * k * k for some integer k with 0 <= k <= n.")
+    (failures "None. The precondition bounds n by 1000000."))
+  (ghost-fn cube ((n int)) int
+    (body (* (* n n) n)))
+  (spec is_cube
+    (params (n i64))
+    (returns (r bool))
+    (requires (>= n 0) (<= n 1000000))
+    (ensures
+      (=> r (exists ((k int)) (and (and (<= 0 k) (<= k n)) (== n (cube k)))))
+      (=> (not r) (forall ((k int)) (=> (and (<= 0 k) (<= k n)) (!= n (cube k))))))
+    (effects))
+  (lemma cube_mono (params (i int) (k int))
+    (requires (<= 0 i) (<= i k))
+    (ensures (<= (cube i) (cube k)))
+    (body
+      (assert (<= (* i i) (* i k)))
+      (assert (<= (* i k) (* k k)))
+      (assert (<= (* (* i i) i) (* (* k k) i)))
+      (assert (<= (* (* k k) i) (* (* k k) k)))))
+  (def is_cube
+    (body
+      (let-mut i i64 0)
+      (while (< (* (* i i) i) n)
+        (invariant (and (<= 0 i) (<= i n)))
+        (invariant (forall ((j int)) (=> (and (<= 0 j) (< j i)) (< (cube j) n))))
+        (decreases (- n i))
+        (assert (== (cube i) (* (* i i) i)))
+        (assert (<= i (* (* i i) i)))
+        (set i (+ i 1)))
+      (assert (== (cube i) (* (* i i) i)))
+      (forall ((k int)) (call cube_mono i k))
+      (return (== (* (* i i) i) n)))))

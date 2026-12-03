@@ -1,0 +1,78 @@
+(module solve
+  (header
+    (purpose "Given n cows in positions 1 to n, labelled in order, return the maximum number of inversions that at most k swaps can make.")
+    (invariants "The result is non-negative and equals compute_inversions(n, k, min(k, n / 2)) and sum_inversions_formula(n, min(k, n / 2)), each the sum of (n - 2i - 1) + (n - 2i - 2) for i from 0 to min(k, n / 2) - 1. When k >= n / 2 the result is n(n - 1) / 2, and otherwise it is sum_of_consecutive_pairs(n, k).")
+    (failures "None. The precondition bounds n by 1990."))
+  (ghost-fn min ((a int) (b int)) int
+    (body (if (<= a b) a b)))
+  (ghost-fn compute_inversions ((n int) (k int) (iterations int)) int
+    (requires (and (and (>= n 1) (>= k 0)) (>= iterations 0)))
+    (requires (<= iterations (min k (/ n 2))))
+    (decreases iterations)
+    (body
+      (if (== iterations 0)
+        0
+        (+ (+ (compute_inversions n k (- iterations 1)) (- (- n (* 2 (- iterations 1))) 1)) (- (- n (* 2 (- iterations 1))) 2)))))
+  (ghost-fn sum_inversions_formula ((n int) (iterations int)) int
+    (requires (and (>= n 1) (>= iterations 0)))
+    (requires (<= iterations (/ n 2)))
+    (decreases iterations)
+    (body
+      (if (== iterations 0)
+        0
+        (+ (+ (sum_inversions_formula n (- iterations 1)) (- (- n (* 2 (- iterations 1))) 1)) (- (- n (* 2 (- iterations 1))) 2)))))
+  (ghost-fn sum_of_consecutive_pairs ((n int) (k int)) int
+    (requires (and (and (>= n 1) (>= k 0)) (< k (/ n 2))))
+    (body (if (== k 0) 0 (sum_inversions_formula n k))))
+  (spec solve
+    (params (n i64) (k i64))
+    (returns (result i64))
+    (requires (>= n 1) (>= k 0) (<= n 1990))
+    (ensures
+      (>= result 0)
+      (== result (compute_inversions n k (min k (/ n 2))))
+      (== result (sum_inversions_formula n (min k (/ n 2))))
+      (=> (>= k (/ n 2)) (== result (/ (* n (- n 1)) 2)))
+      (=> (< k (/ n 2)) (== result (sum_of_consecutive_pairs n k))))
+    (effects))
+  (lemma closed_form (params (n int) (i int))
+    (requires (>= n 1) (>= i 0) (<= i (/ n 2)))
+    (ensures (== (sum_inversions_formula n i) (* i (- (- (* 2 n) (* 2 i)) 1))))
+    (decreases i)
+    (body
+      (if (> i 0)
+        (block
+          (call closed_form n (- i 1))
+          (assert (== (sum_inversions_formula n i)
+            (+ (+ (sum_inversions_formula n (- i 1)) (- (- n (* 2 (- i 1))) 1)) (- (- n (* 2 (- i 1))) 2))))
+          (assert (== (+ (* (- i 1) (- (- (* 2 n) (* 2 (- i 1))) 1)) (+ (- (* 2 n) (* 4 i)) 1))
+                      (* i (- (- (* 2 n) (* 2 i)) 1)))))
+        (block))))
+  (lemma all_pairs (params (n int))
+    (requires (>= n 1))
+    (ensures (== (sum_inversions_formula n (/ n 2)) (/ (* n (- n 1)) 2)))
+    (body
+      (call closed_form n (/ n 2))
+      (ghost-let h int (/ n 2))
+      (assert (or (== n (* 2 h)) (== n (+ (* 2 h) 1))))
+      (assert (== (* n (- n 1)) (* 2 (* h (- (- (* 2 n) (* 2 h)) 1)))))))
+  (def solve
+    (body
+      (let half i64 (/ n 2))
+      (let iterations i64 (if (<= k half) k half))
+      (assert (== iterations (min k (/ n 2))))
+      (let-mut sum i64 0)
+      (let-mut i i64 0)
+      (while (< i iterations)
+        (invariant (and (<= 0 i) (<= i iterations)))
+        (invariant (== sum (compute_inversions n k i)))
+        (invariant (== sum (sum_inversions_formula n i)))
+        (invariant (and (<= 0 sum) (<= sum (* 4000 i))))
+        (decreases (- iterations i))
+        (set sum (+ (+ sum (- (- n (* 2 i)) 1)) (- (- n (* 2 i)) 2)))
+        (set i (+ i 1)))
+      (if (>= k half) (call all_pairs n) (block))
+      (if (< k half)
+        (assert (== (sum_of_consecutive_pairs n k) (if (== k 0) 0 (sum_inversions_formula n k))))
+        (block))
+      (return sum))))

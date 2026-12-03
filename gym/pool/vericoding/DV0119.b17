@@ -1,0 +1,22 @@
+(module rotate_right
+  (header
+    (purpose "Rotate a list of integers right by n positions, n a natural, into a new list of the same length; an empty list is returned unchanged.")
+    (invariants "The result has l's length, and when l isn't empty, element i of the result is element ((i - n mod len) + len) mod len of l, where len is l's length: the element n positions to its left, wrapping around.")
+    (failures "None. Allocation failure aborts."))
+  (spec rotate_right
+    (params (l (ref (slice i64))) (n i64))
+    (returns (result (vec i64)))
+    (requires (>= n 0))
+    (ensures
+      (== (len result) (len l))
+      (or (== (len l) 0)
+          (forall ((i int)) (=> (and (<= 0 i) (< i (len l)))
+            (== (idx result i) (idx l (% (+ (- i (% n (len l))) (len l)) (len l))))))))
+    (effects alloc))
+  (def rotate_right
+    (body
+      (let m i64 (len l))
+      (if (== m 0) (return (vec-new)) (block))
+      (let r i64 (% n m))
+      (let v (vec i64) (seq-build m (fn (i) (idx l (if (>= i r) (- i r) (+ (- i r) m))))))
+      (return v))))
