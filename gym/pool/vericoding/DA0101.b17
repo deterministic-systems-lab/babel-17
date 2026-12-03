@@ -1,0 +1,54 @@
+(module solve
+  (header
+    (purpose "Given the university entrance years of the n groups student Igor joined, return Igor's entrance year, computed as the average of the groups' years, rounded down.")
+    (invariants "The result times n is at most the years' total, and the result plus 1 times n exceeds it, so the result is the total divided by n, rounded down.")
+    (failures "None. The precondition makes years' length n, at least 1, and keeps each partial sum of the years, plus the next year, in i64."))
+  (ghost-fn sum_range ((s (seq int)) (start int) (end int)) int
+    (requires (and (and (<= 0 start) (<= start end)) (<= end (len s))))
+    (decreases (- end start))
+    (body (if (== start end) 0 (+ (idx s start) (sum_range s (+ start 1) end)))))
+  (spec solve
+    (params (years (ref (slice i64))) (n i64))
+    (returns (result i64))
+    (requires
+      (> n 0)
+      (== (len years) n)
+      (forall ((i int)) (=> (and (<= 0 i) (< i n)) (in_i64 (+ (sum_range years 0 i) (idx years i))))))
+    (ensures
+      (<= (* result n) (sum_range years 0 (len years)))
+      (< (sum_range years 0 (len years)) (* (+ result 1) n)))
+    (effects))
+  (lemma sum_range_append (params (s (seq int)) (start int) (end int))
+    (requires (and (and (<= 0 start) (<= start end)) (< end (len s))))
+    (ensures (== (sum_range s start (+ end 1)) (+ (sum_range s start end) (idx s end))))
+    (decreases (- end start))
+    (body
+      (if (< start end)
+        (block
+          (call sum_range_append s (+ start 1) end)
+          (assert (== (sum_range s start (+ end 1)) (+ (idx s start) (sum_range s (+ start 1) (+ end 1)))))
+          (assert (== (sum_range s start end) (+ (idx s start) (sum_range s (+ start 1) end)))))
+        (block
+          (assert (== (sum_range s start end) 0))
+          (assert (== (sum_range s start (+ end 1)) (+ (idx s start) (sum_range s (+ start 1) (+ end 1)))))
+          (assert (== (sum_range s (+ start 1) (+ end 1)) 0))))))
+  (def solve
+    (body
+      (let-mut s i64 0)
+      (let-mut i i64 0)
+      (while (< i n)
+        (invariant (and (<= 0 i) (<= i n)))
+        (invariant (== s (sum_range years 0 i)))
+        (decreases (- n i))
+        (call sum_range_append years 0 i)
+        (set s (+ s (idx years i)))
+        (set i (+ i 1)))
+      (let q i64 (/ s n))
+      (let r i64 (% s n))
+      (assert (== s (+ (* q n) r)))
+      (if (< r 0)
+        (block
+          (assert (>= n 2))
+          (assert (< s 0))
+          (return (- q 1)))
+        (return q)))))

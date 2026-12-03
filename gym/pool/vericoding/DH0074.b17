@@ -1,0 +1,45 @@
+(module smallest_change
+  (header
+    (purpose "Return the minimum number of elements that must be changed to make an array a palindrome: the number of mismatched pairs, arr[i] and arr[|arr| - 1 - i] for i < |arr| / 2, that differ.")
+    (invariants "changes equals count_mismatched_pairs(arr), so it is between 0 and |arr| / 2, and 0 when |arr| <= 1. can_make_palindromic_with_changes(arr, c), meaning c >= 0 and c >= count_mismatched_pairs(arr), holds at c = changes and at no c from 0 to changes - 1.")
+    (failures "None."))
+  (ghost-fn count_mismatched_pairs ((arr (seq int))) int
+    (body (count_mismatched_pairs_up_to arr (/ (len arr) 2))))
+  (ghost-fn count_mismatched_pairs_up_to ((arr (seq int)) (limit int)) int
+    (requires (<= 0 limit))
+    (requires (<= limit (/ (len arr) 2)))
+    (decreases limit)
+    (body
+      (if (== limit 0)
+        0
+        (+ (if (!= (idx arr (- limit 1)) (idx arr (- (len arr) limit))) 1 0)
+           (count_mismatched_pairs_up_to arr (- limit 1))))))
+  (ghost-fn can_make_palindromic_with_changes ((arr (seq int)) (num_changes int)) bool
+    (body (and (>= num_changes 0) (>= num_changes (count_mismatched_pairs arr)))))
+  (spec smallest_change
+    (params (arr (ref (slice i64))))
+    (returns (changes i64))
+    (ensures
+      (>= changes 0)
+      (<= changes (/ (len arr) 2))
+      (== changes (count_mismatched_pairs arr))
+      (=> (<= (len arr) 1) (== changes 0))
+      (forall ((c int)) (=> (and (<= 0 c) (< c changes)) (not (can_make_palindromic_with_changes arr c))))
+      (can_make_palindromic_with_changes arr changes))
+    (effects))
+  (def smallest_change
+    (body
+      (let half i64 (/ (len arr) 2))
+      (let-mut cnt i64 0)
+      (let-mut i i64 0)
+      (while (< i half)
+        (invariant (and (<= 0 i) (<= i half)))
+        (invariant (and (<= 0 cnt) (<= cnt i)))
+        (invariant (== cnt (count_mismatched_pairs_up_to arr i)))
+        (decreases (- half i))
+        (if (!= (idx arr i) (idx arr (- (- (len arr) 1) i))) (set cnt (+ cnt 1)) (block))
+        (set i (+ i 1))
+        (assert (== (count_mismatched_pairs_up_to arr i)
+          (+ (if (!= (idx arr (- i 1)) (idx arr (- (len arr) i))) 1 0) (count_mismatched_pairs_up_to arr (- i 1))))))
+      (assert (== (count_mismatched_pairs arr) cnt))
+      (return cnt))))

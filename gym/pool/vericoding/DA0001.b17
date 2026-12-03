@@ -1,0 +1,53 @@
+(module solve
+  (header
+    (purpose "Given n browser tabs numbered 1 to n, the cursor at tab pos, and a range [l, r], return the least number of seconds needed to close every tab outside [l, r], where moving the cursor one tab, closing every tab left of the cursor, and closing every tab right of the cursor each take one second.")
+    (invariants "The result is 0 when l = 1 and r = n. When only tabs on the right must close (l = 1, r < n) it is |pos - r| + 1, and when only tabs on the left must close (l > 1, r = n) it is |pos - l| + 1. When both sides must close (l > 1, r < n) it is (r - l) + 2 plus the distance from pos to the nearer end of [l, r] when pos is inside it (to l when pos - l < r - pos, else to r), and plus the distance to that range otherwise. It is non-negative and at most 2n.")
+    (failures "None. The precondition keeps n from 1 to 100, pos from 1 to n, and 1 <= l <= r <= n."))
+  (ghost-fn no_tabs_to_close ((l int) (r int) (n int)) bool
+    (body (and (== l 1) (== r n))))
+  (ghost-fn only_close_right ((l int) (r int) (n int)) bool
+    (body (and (== l 1) (< r n))))
+  (ghost-fn only_close_left ((l int) (r int) (n int)) bool
+    (body (and (> l 1) (== r n))))
+  (ghost-fn close_both_sides ((l int) (r int) (n int)) bool
+    (body (and (> l 1) (< r n))))
+  (ghost-fn abs ((x int)) int
+    (body (if (>= x 0) x (neg x))))
+  (spec solve
+    (params (n i64) (pos i64) (l i64) (r i64))
+    (returns (result i64))
+    (requires
+      (<= 1 n)
+      (<= n 100)
+      (<= 1 pos)
+      (<= pos n)
+      (<= 1 l)
+      (<= l r)
+      (<= r n))
+    (ensures
+      (>= result 0)
+      (=> (no_tabs_to_close l r n) (== result 0))
+      (=> (only_close_right l r n) (== result (+ (abs (- pos r)) 1)))
+      (=> (only_close_left l r n) (== result (+ (abs (- pos l)) 1)))
+      (=> (and (and (close_both_sides l r n) (and (<= l pos) (<= pos r))) (< (- pos l) (- r pos)))
+          (== result (+ (+ (+ (- pos l) 1) (- r l)) 1)))
+      (=> (and (and (close_both_sides l r n) (and (<= l pos) (<= pos r))) (>= (- pos l) (- r pos)))
+          (== result (+ (+ (+ (- r pos) 1) (- r l)) 1)))
+      (=> (and (close_both_sides l r n) (> pos r)) (== result (+ (+ (+ (- pos r) 1) (- r l)) 1)))
+      (=> (and (close_both_sides l r n) (< pos l)) (== result (+ (+ (+ (- l pos) 1) (- r l)) 1)))
+      (<= result (* 2 n)))
+    (effects))
+  (def solve
+    (body
+      (if (and (== l 1) (== r n)) (return 0) (block))
+      (if (== l 1)
+        (if (>= pos r) (return (+ (- pos r) 1)) (return (+ (- r pos) 1)))
+        (block))
+      (if (== r n)
+        (if (>= pos l) (return (+ (- pos l) 1)) (return (+ (- l pos) 1)))
+        (block))
+      (if (< pos l) (return (+ (+ (+ (- l pos) 1) (- r l)) 1)) (block))
+      (if (> pos r) (return (+ (+ (+ (- pos r) 1) (- r l)) 1)) (block))
+      (if (< (- pos l) (- r pos))
+        (return (+ (+ (+ (- pos l) 1) (- r l)) 1))
+        (return (+ (+ (+ (- r pos) 1) (- r l)) 1))))))

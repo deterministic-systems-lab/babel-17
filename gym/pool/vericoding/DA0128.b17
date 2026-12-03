@@ -1,0 +1,83 @@
+(module solve
+  (header
+    (purpose "Given integers m from 1 to 1000 and b from 1 to 10000, where each lattice point (x, y) with x, y >= 0 holds x + y bananas, find the most bananas an axis-aligned rectangle, possibly degenerate, can collect when all its points are on or under the line y = -x/m + b.")
+    (invariants "The result is at least -1 and equals the largest rectangle_value(k, m, b) over every k from 0 to b, the bananas in the rectangle from (0, 0) to (k * m, b - k), which f(x, y) = (x(x + 1)(y + 1) + y(y + 1)(x + 1)) / 2 counts.")
+    (failures "None."))
+  (ghost-fn f ((x int) (y int)) int
+    (requires (and (>= x 0) (>= y 0)))
+    (body (/ (+ (* (* x (+ x 1)) (+ y 1)) (* (* y (+ y 1)) (+ x 1))) 2)))
+  (ghost-fn valid_rectangle_corner ((k int) (m int) (b int)) bool
+    (body (and (<= 0 k) (<= k b))))
+  (ghost-fn rectangle_value ((k int) (m int) (b int)) int
+    (requires (valid_rectangle_corner k m b))
+    (requires (>= m 1))
+    (body (f (* k m) (- b k))))
+  (spec solve
+    (params (m i64) (b i64))
+    (returns (result i64))
+    (requires (>= m 1) (<= m 1000) (>= b 1) (<= b 10000))
+    (ensures
+      (>= result -1)
+      (forall ((k int)) (=> (valid_rectangle_corner k m b) (>= result (rectangle_value k m b))))
+      (exists ((k int)) (and (valid_rectangle_corner k m b) (== result (rectangle_value k m b)))))
+    (effects))
+  (ghost-fn best_upto ((k int) (m int) (b int)) int
+    (requires (and (<= 0 k) (<= k b)))
+    (requires (>= m 1))
+    (decreases k)
+    (body
+      (if (== k 0)
+        (rectangle_value 0 m b)
+        (if (>= (best_upto (- k 1) m b) (rectangle_value k m b)) (best_upto (- k 1) m b) (rectangle_value k m b)))))
+  (lemma best_ge (params (k int) (m int) (b int) (j int))
+    (requires (<= 0 j) (<= j k) (<= k b) (>= m 1))
+    (ensures (>= (best_upto k m b) (rectangle_value j m b)))
+    (decreases k)
+    (body (if (< j k) (call best_ge (- k 1) m b j) (block))))
+  (lemma best_all (params (m int) (b int) (r int))
+    (requires (>= b 0) (>= m 1) (== r (best_upto b m b)))
+    (ensures (forall ((j int)) (=> (valid_rectangle_corner j m b) (>= r (rectangle_value j m b)))))
+    (body (forall ((j int)) (call best_ge b m b j))))
+  (lemma mul_le (params (a int) (x int) (c int) (y int))
+    (requires (<= 0 a) (<= a x) (<= 0 c) (<= c y))
+    (ensures (<= (* a c) (* x y)))
+    (body
+      (assert (>= (* (- x a) c) 0))
+      (assert (>= (* x (- y c)) 0))))
+  (spec rect
+    (params (k i64) (m i64) (b i64))
+    (returns (v i64))
+    (requires (>= m 1) (<= m 1000) (>= b 1) (<= b 10000) (<= 0 k) (<= k b))
+    (ensures (== v (rectangle_value k m b)) (>= v 0))
+    (effects))
+  (def rect
+    (body
+      (call mul_le k 10000 m 1000)
+      (let x i64 (* k m))
+      (let y i64 (- b k))
+      (call mul_le x 10000000 (+ x 1) 10000001)
+      (call mul_le (* x (+ x 1)) 100000010000000 (+ y 1) 10001)
+      (call mul_le y 10000 (+ y 1) 10001)
+      (call mul_le (* y (+ y 1)) 100010000 (+ x 1) 10000001)
+      (call mul_le 0 (* x (+ x 1)) 0 (+ y 1))
+      (call mul_le 0 (* y (+ y 1)) 0 (+ x 1))
+      (return (/ (+ (* (* x (+ x 1)) (+ y 1)) (* (* y (+ y 1)) (+ x 1))) 2))))
+  (def solve
+    (body
+      (let ((v0 i64)) (call rect 0 m b))
+      (let-mut best i64 v0)
+      (ghost-let-mut bk int 0)
+      (let-mut k i64 1)
+      (while (<= k b)
+        (invariant (and (<= 1 k) (<= k (+ b 1))))
+        (invariant (and (<= 0 bk) (< bk k)))
+        (invariant (== best (rectangle_value bk m b)))
+        (invariant (== best (best_upto (- k 1) m b)))
+        (invariant (>= best 0))
+        (decreases (- (+ b 1) k))
+        (let ((v i64)) (call rect k m b))
+        (if (> v best) (block (set best v) (ghost-set bk k)) (block))
+        (set k (+ k 1)))
+      (call best_all m b best)
+      (assert (valid_rectangle_corner bk m b))
+      (return best))))

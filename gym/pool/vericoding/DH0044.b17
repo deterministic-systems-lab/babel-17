@@ -1,0 +1,16 @@
+(module incr_list
+  (header
+    (purpose "Return a new list whose every element is the corresponding element of the input list plus one.")
+    (invariants "The result has as many elements as l, and each is the element of l at the same position plus one.")
+    (failures "None. The precondition keeps every element plus one in i64. Allocation failure aborts."))
+  (ghost-fn correct_output ((l (seq int)) (result (seq int))) bool
+    (body (and (== (len result) (len l))
+               (forall ((i int)) (=> (and (<= 0 i) (< i (len l))) (== (idx result i) (+ (idx l i) 1)))))))
+  (spec incr_list
+    (params (l (ref (slice i64))))
+    (returns (result (vec i64)))
+    (requires (forall ((i int)) (=> (and (<= 0 i) (< i (len l))) (in_i64 (+ (idx l i) 1)))))
+    (ensures (correct_output l result))
+    (effects alloc))
+  (def incr_list
+    (body (return (seq-build (len l) (fn (i) (+ (idx l i) 1)))))))

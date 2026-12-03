@@ -1,0 +1,63 @@
+(module solve
+  (header
+    (purpose "Given the angle x in degrees by which a camera is rotated, so that its image appears rotated by -x degrees, return the least number of 90-degree clockwise turns of the image, from 0 to 3, that leaves it deviating least from vertical.")
+    (invariants "The result is from 0 to 3. After result turns the image's angle is -x + 90 * result normalized to [0, 360), and its deviation from vertical is that angle if it is at most 180 and 360 minus it otherwise. For every k from 0 to 3, the result's deviation is less than k's, or equal to it with result <= k.")
+    (failures "None."))
+  (ghost-fn normalize_angle ((angle int)) int
+    (body (if (< (% angle 360) 0) (+ (% angle 360) 360) (% angle 360))))
+  (ghost-fn deviation_from_vertical ((angle int)) int
+    (requires (and (<= 0 angle) (< angle 360)))
+    (body (if (<= angle 180) angle (- 360 angle))))
+  (ghost-fn image_angle_after_rotations ((camera_angle int) (rotations int)) int
+    (requires (and (<= 0 rotations) (<= rotations 3)))
+    (body (normalize_angle (+ (neg camera_angle) (* 90 rotations)))))
+  (ghost-fn image_deviation_after_rotations ((camera_angle int) (rotations int)) int
+    (requires (and (<= 0 rotations) (<= rotations 3)))
+    (body (deviation_from_vertical (image_angle_after_rotations camera_angle rotations))))
+  (ghost-fn is_optimal_rotations ((camera_angle int) (result int)) bool
+    (requires (and (<= 0 result) (<= result 3)))
+    (body (forall ((k int)) (=> (and (<= 0 k) (<= k 3))
+      (or (< (image_deviation_after_rotations camera_angle result) (image_deviation_after_rotations camera_angle k))
+          (and (== (image_deviation_after_rotations camera_angle result) (image_deviation_after_rotations camera_angle k))
+               (<= result k)))))))
+  (spec solve
+    (params (x i64))
+    (returns (result i64))
+    (ensures
+      (<= 0 result)
+      (<= result 3)
+      (is_optimal_rotations x result))
+    (effects))
+  (spec deviation
+    (params (x i64) (k i64))
+    (returns (d i64))
+    (requires (and (<= 0 k) (<= k 3)))
+    (ensures (== d (image_deviation_after_rotations x k)))
+    (effects))
+  (def deviation
+    (body
+      (let r i64 (% x 360))
+      (assert (== x (+ (* 360 (/ x 360)) r)))
+      (let-mut t i64 (% (+ (neg r) (* 90 k)) 360))
+      (if (< t 0) (set t (+ t 360)) (block))
+      (assert (== t (normalize_angle (+ (neg x) (* 90 k)))))
+      (if (<= t 180) (return t) (return (- 360 t)))))
+  (def solve
+    (body
+      (let-mut best i64 0)
+      (let ((d0 i64)) (call deviation x 0))
+      (let-mut best_dev i64 d0)
+      (let-mut i i64 1)
+      (while (<= i 3)
+        (invariant (and (<= 1 i) (<= i 4)))
+        (invariant (and (<= 0 best) (< best i)))
+        (invariant (== best_dev (image_deviation_after_rotations x best)))
+        (invariant (forall ((j int)) (=> (and (<= 0 j) (< j i))
+          (or (< best_dev (image_deviation_after_rotations x j))
+              (and (== best_dev (image_deviation_after_rotations x j)) (<= best j))))))
+        (decreases (- 4 i))
+        (let ((d i64)) (call deviation x i))
+        (if (< d best_dev) (block (set best i) (set best_dev d)) (block))
+        (set i (+ i 1)))
+      (assert (is_optimal_rotations x best))
+      (return best))))

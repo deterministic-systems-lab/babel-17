@@ -1,0 +1,74 @@
+(module solve
+  (header
+    (purpose "Given the order of n threads after some messages were posted, where the thread now at position i was at position a_i before and a thread moves to the top when a message is posted in it, return how many threads surely received a new message.")
+    (invariants "a is a permutation of 1 to n, and the result is from 0 to n. With ar the reverse of a, the result is 0 when no i from 1 to n - 1 has ar[i] > ar[i - 1], and otherwise n less the least such i.")
+    (failures "None."))
+  (ghost-fn valid_input ((n int) (a (seq int))) bool
+    (body (and (and (>= n 1) (== (len a) n))
+               (and (forall ((i int)) (=> (and (<= 0 i) (< i n)) (and (<= 1 (idx a i)) (<= (idx a i) n))))
+                    (forall ((i int) (j int)) (=> (and (and (<= 0 i) (< i j)) (< j n)) (!= (idx a i) (idx a j))))))))
+  (ghost-fn valid_output ((n int) (result int)) bool
+    (body (and (<= 0 result) (<= result n))))
+  (ghost-fn reversed_array ((a (seq int))) (seq int)
+    (requires (>= (len a) 1))
+    (body (seq-build (len a) (fn (i) (idx a (- (- (len a) 1) i))))))
+  (ghost-fn has_increasing_pair ((ar (seq int))) bool
+    (body (exists ((i int)) (and (and (<= 1 i) (< i (len ar))) (> (idx ar i) (idx ar (- i 1)))))))
+  (ghost-fn min_index_helper ((ar (seq int)) (n int) (i int)) int
+    (requires (== (len ar) n))
+    (requires (and (<= 1 i) (<= i n)))
+    (decreases (- n i))
+    (body
+      (if (== i n)
+        n
+        (if (> (idx ar i) (idx ar (- i 1))) i (min_index_helper ar n (+ i 1))))))
+  (ghost-fn min_index ((ar (seq int)) (n int)) int
+    (requires (== (len ar) n))
+    (requires (>= n 1))
+    (requires (has_increasing_pair ar))
+    (body (min_index_helper ar n 1)))
+  (ghost-fn correct_result ((n int) (a (seq int))) int
+    (requires (valid_input n a))
+    (body
+      (if (has_increasing_pair (reversed_array a))
+        (- n (min_index (reversed_array a) n))
+        0)))
+  (spec solve
+    (params (a (ref (slice i64))) (n i64))
+    (returns (result i64))
+    (requires
+      (>= n 1)
+      (== (len a) n)
+      (forall ((i int)) (=> (and (<= 0 i) (< i n)) (and (<= 1 (idx a i)) (<= (idx a i) n))))
+      (forall ((i int) (j int)) (=> (and (and (<= 0 i) (< i j)) (< j n)) (!= (idx a i) (idx a j)))))
+    (ensures
+      (valid_output n result)
+      (== result (correct_result n a)))
+    (effects))
+  (def solve
+    (body
+      (ghost-let ar (seq int) (reversed_array a))
+      (assert (== (len ar) n))
+      (let-mut i i64 1)
+      (while (and (< i n) (<= (idx a (- (- n 1) i)) (idx a (- n i))))
+        (invariant (and (<= 1 i) (<= i n)))
+        (invariant (== (min_index_helper ar n 1) (min_index_helper ar n i)))
+        (invariant (forall ((k int)) (=> (and (<= 1 k) (< k i)) (<= (idx ar k) (idx ar (- k 1))))))
+        (decreases (- n i))
+        (assert (== (idx ar i) (idx a (- (- n 1) i))))
+        (assert (== (idx ar (- i 1)) (idx a (- n i))))
+        (assert (== (min_index_helper ar n i) (min_index_helper ar n (+ i 1))))
+        (set i (+ i 1)))
+      (if (== i n)
+        (block
+          (assert (not (has_increasing_pair ar)))
+          (assert (== (correct_result n a) 0))
+          (return 0))
+        (block))
+      (assert (== (idx ar i) (idx a (- (- n 1) i))))
+      (assert (== (idx ar (- i 1)) (idx a (- n i))))
+      (assert (> (idx ar i) (idx ar (- i 1))))
+      (assert (has_increasing_pair ar))
+      (assert (== (min_index_helper ar n i) i))
+      (assert (== (correct_result n a) (- n i)))
+      (return (- n i)))))

@@ -1,0 +1,72 @@
+(module solve
+  (header
+    (purpose "Distribute n candies among m friends so that each friend gets at least one candy and the difference between the most and the fewest candies any friend gets is as small as possible.")
+    (invariants "The result has m elements, one per friend, each positive and equal to n / m or n / m + 1, and they total n. Exactly m - n % m of them equal n / m and n % m of them equal n / m + 1, in any order.")
+    (failures "None. The precondition keeps m from 1 to 998 and n at least m. Allocation failure aborts."))
+  (ghost-fn sum ((s (seq int))) int
+    (decreases (len s))
+    (body (if (== (len s) 0) 0 (+ (idx s 0) (sum (drop s 1))))))
+  (ghost-fn count ((s (seq int)) (val int)) int
+    (decreases (len s))
+    (body (if (== (len s) 0) 0 (+ (if (== (idx s 0) val) 1 0) (count (drop s 1) val)))))
+  (ghost-fn optimal_distribution ((result (seq int)) (n int) (m int)) bool
+    (requires (> m 0))
+    (body (and (and (and (== (len result) m)
+                         (forall ((i int)) (=> (and (<= 0 i) (< i (len result))) (> (idx result i) 0))))
+                    (and (== (sum result) n)
+                         (forall ((i int)) (=> (and (<= 0 i) (< i (len result)))
+                           (or (== (idx result i) (/ n m)) (== (idx result i) (+ (/ n m) 1)))))))
+               (and (== (count result (/ n m)) (- m (% n m)))
+                    (== (count result (+ (/ n m) 1)) (% n m))))))
+  (spec solve
+    (params (n i64) (m i64))
+    (returns (result (vec i64)))
+    (requires
+      (>= n m)
+      (> m 0)
+      (<= m 998))
+    (ensures (optimal_distribution result n m))
+    (effects alloc))
+  (lemma count_split (params (s (seq int)) (a int) (x int) (y int) (v int))
+    (requires
+      (and (<= 0 a) (<= a (len s)))
+      (forall ((k int)) (=> (and (<= 0 k) (< k (len s))) (== (idx s k) (if (< k a) x y)))))
+    (ensures (== (count s v) (+ (if (== x v) a 0) (if (== y v) (- (len s) a) 0))))
+    (decreases (len s))
+    (body
+      (if (> (len s) 0)
+        (block
+          (ghost-let t (seq int) (drop s 1))
+          (ghost-let b int (if (> a 0) (- a 1) 0))
+          (assert (forall ((k int)) (=> (and (<= 0 k) (< k (len t))) (== (idx t k) (idx s (+ k 1))))))
+          (call count_split t b x y v)
+          (assert (== (count s v) (+ (if (== (idx s 0) v) 1 0) (count t v)))))
+        (block))))
+  (lemma sum_split (params (s (seq int)) (a int) (x int) (y int))
+    (requires
+      (and (<= 0 a) (<= a (len s)))
+      (forall ((k int)) (=> (and (<= 0 k) (< k (len s))) (== (idx s k) (if (< k a) x y)))))
+    (ensures (== (sum s) (+ (* a x) (* (- (len s) a) y))))
+    (decreases (len s))
+    (body
+      (if (> (len s) 0)
+        (block
+          (ghost-let t (seq int) (drop s 1))
+          (ghost-let b int (if (> a 0) (- a 1) 0))
+          (assert (forall ((k int)) (=> (and (<= 0 k) (< k (len t))) (== (idx t k) (idx s (+ k 1))))))
+          (call sum_split t b x y)
+          (assert (== (sum s) (+ (idx s 0) (sum t)))))
+        (block))))
+  (def solve
+    (body
+      (let base i64 (/ n m))
+      (let r i64 (% n m))
+      (assert (== n (+ (* m base) r)))
+      (assert (and (<= 0 r) (< r m)))
+      (assert (>= base 1))
+      (assert (=> (> r 0) (< base n)))
+      (let out (vec i64) (seq-build m (fn (i) (if (< i (- m r)) base (+ base 1)))))
+      (call count_split out (- m r) base (+ base 1) base)
+      (call count_split out (- m r) base (+ base 1) (+ base 1))
+      (call sum_split out (- m r) base (+ base 1))
+      (return out))))

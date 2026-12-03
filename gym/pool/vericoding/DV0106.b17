@@ -1,0 +1,12 @@
+(module is_even
+  (header
+    (purpose "Determine whether an integer is even.")
+    (invariants "The result is true exactly when n is divisible by 2.")
+    (failures "None."))
+  (spec is_even
+    (params (n i64))
+    (returns (result bool))
+    (ensures (== result (== (% n 2) 0)))
+    (effects))
+  (def is_even
+    (body (return (== (% n 2) 0)))))
