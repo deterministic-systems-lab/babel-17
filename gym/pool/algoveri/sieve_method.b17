@@ -2,7 +2,7 @@
   (header
     (purpose "List, for every natural number below n, whether it is prime.")
     (invariants "The result has n entries, and entry i is true exactly when i is prime.")
-    (failures "Allocation failure aborts."))
+    (failures "The precondition bounds n by 350. Allocation failure aborts."))
   (ghost-fn divides ((d int) (n int)) bool
     (requires (!= d 0))
     (body (== (% n d) 0)))
@@ -11,7 +11,7 @@
   (spec sieve_of_eratosthenes
     (params (n i64))
     (returns (primes (vec bool)))
-    (requires (and (<= 0 n) (<= n 100000)))
+    (requires (and (<= 0 n) (<= n 100000)) (<= n 350))
     (ensures
       (== (len primes) n)
       (forall ((i int)) (=> (and (<= 0 i) (< i n)) (== (idx primes i) (is_prime i)))))

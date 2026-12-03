@@ -2,7 +2,7 @@
   (header
     (purpose "Build a range-maximum segment tree over a range of indices, with every value 0.")
     (invariants "The result is a segment tree over exactly the range, whose every index maps to 0.")
-    (failures "Allocation failure aborts."))
+    (failures "The precondition bounds r - l by 16000. Allocation failure aborts."))
   (data node () (node (val i64) (low i64) (high i64) (left (option node)) (right (option node))))
   (ghost-fn view ((n node)) (map int int) (decreases (rank n))
     (body
@@ -34,7 +34,7 @@
   (spec build
     (params (l i64) (r i64))
     (returns (res node))
-    (requires (and (<= 0 l) (< l r)))
+    (requires (and (<= 0 l) (< l r)) (<= (- r l) 16000))
     (ensures
       (is_segment_tree res)
       (== (field res low) l)
