@@ -176,14 +176,19 @@ def entry(task, key, split):
 
 def main(argv):
     if argv[:1] == ["--try"]:
-        if "--skip-mutants" in argv:  # check 4 takes minutes on a large def
+        skip = "--skip-mutants" in argv
+        if skip:  # check 4 takes minutes on a large def
             W.mutants = lambda *a: [{"killed": "test", "differs_at": None, "change": "skipped", "path": ""}]
         path = Path(argv[1]).resolve()
         out = entry(h.load_b17_task(path, 1, f"pool/{path.parent.name}"), b"made-up key, not the secret", S.load())
+        if skip:
+            out[4] = {"pass": None, "skipped": True}
         print(json.dumps(out))
         for k in range(1, 7):
-            print(f"check {k}: {'pass' if out[k]['pass'] else 'FAIL'} {json.dumps({a: b for a, b in out[k].items() if a != 'differ'})[:600]}")
-        print("enters" if out["enters"] else "doesn't enter")
+            verdict = {True: "pass", False: "FAIL", None: "skipped"}[out[k]["pass"]]
+            print(f"check {k}: {verdict} {json.dumps({a: b for a, b in out[k].items() if a != 'differ'})[:600]}")
+        others = all(out[k]["pass"] for k in range(1, 7) if k != 4)
+        print("doesn't enter" if not others else "enters but for check 4, which was skipped" if skip else "enters")
         return
     split, key = S.load(), S.secret()
     S.check_secret(key, split)

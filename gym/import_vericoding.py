@@ -3,6 +3,7 @@ the rest for the pool (D127).
 
     git clone https://github.com/Beneficial-AI-Foundation/vericoding-benchmark <dir>
     uv run gym/import_vericoding.py <dir>                # the harness's tasks
+    git -C <dir> checkout 387cd69996792d452ead7b0460f36ee4c5cdd148  # D127's commit, for the two below
     uv run gym/import_vericoding.py <dir> --order        # the pool's candidates, in D127's order
     uv run gym/import_vericoding.py <dir> --pool ID ...  # those tasks' Dafny sources, beside their ports
 
@@ -41,6 +42,7 @@ MAX_SOLVED_SHARE = 0.25
 
 POOL = Path(__file__).resolve().parent / "pool" / "vericoding"
 POOL_SOURCES = ("apps", "humaneval", "verina")
+POOL_COMMIT = "387cd69996792d452ead7b0460f36ee4c5cdd148"  # D127's order is of this commit's tasks
 
 
 def tasks(src):
@@ -91,6 +93,8 @@ def main(src, *args):
     src = Path(src)
     commit = subprocess.run(["git", "-C", str(src), "rev-parse", "HEAD"],
                             capture_output=True, text=True).stdout.strip()
+    if args[:1] in (("--order",), ("--pool",)) and commit != POOL_COMMIT:
+        sys.exit(f"{src} is at {commit}; D127's order is of {POOL_COMMIT}")
     if args[:1] == ("--order",):
         print(f"# vericoding {commit}")
         for share, size, tid, t, by in order(src):

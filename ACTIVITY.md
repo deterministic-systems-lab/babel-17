@@ -3832,5 +3832,12 @@ The owner accepted D127. Its four rules are built, and 12 more tasks enter the p
   - **The checks under the secret** agree with the made-up key's on every port.
   - **`pool.py --try`** replaces the porting script the batches used. It was lost when the scratchpad was cleared, as were the three ports set aside on a bound. Those three were rebuilt by replaying their agents' recorded edits, and each verified as it had before.
 - **Tests:** `gym/test_pool.py`, `gym/test_split.py` ("40 problems held out, 48 to train on") and `gym/test_harness.py` pass.
+- **Codex's review** (`gpt-5.6-sol`), told not to read the secret, found the 13 changed specs say what their intents do, with each bound in its header. It found 5 problems, 4 fixed:
+  - `--try --skip-mutants` printed `enters` though check 4 hadn't run, and now says it was skipped;
+  - `--order` and `--pool` took any vericoding commit, and now refuse all but D127's;
+  - D127's count of check 6's defs, written before the build, read as if current;
+  - its note on HumanEval's generated descriptions said they all read "Process input.", which 5 of the 32 do.
+
+  The fifth is kept: check 6's cap counts combinations before tier 0 drops any, as D127 says ("the combinations pass 1,024").
 - **Updated:** DECISIONS (D127 accepted and as built; D123's heading), `gym/pool.py`, `gym/test_pool.py`, `gym/import_vericoding.py`, `gym/pool/`, `gym/pool.jsonl`, `gym/pool-ports.jsonl`; the README's status and WP11 row; the roadmap's recent work, decisions waiting, critical path and Phase 2.
 - **Interfaces touched:** none.
