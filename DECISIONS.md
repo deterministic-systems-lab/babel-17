@@ -2106,7 +2106,7 @@ D1–D11 come from the design spec, *MFL: A Machine-First Language — Design Sp
        - for any type: each parameter of that type. A slice can't be a result, so a slice parameter is never a candidate.
      - **Which defs:** every combination of the results' candidates, in the order listed and in the results' order, up to 1,024 defs. A def that fails tier 0, such as one returning the same vector twice, isn't counted.
      - **It fails** when any of those defs verifies under D23's seeds, and the failure is recorded with the def.
-     - **It also fails** when a result type has no candidate or the combinations pass 1,024, so a task whose check 6 is incomplete doesn't enter. Every task `gym/pool.py` checks today has candidates, and none needs more than 126 defs. `segmenttree_modify` needs the most.
+     - **It also fails** when a result type has no candidate or the combinations pass 1,024, so a task whose check 6 is incomplete doesn't enter. Every task `gym/pool.py` checks today has candidates, and none needs more than 126 defs. `segmenttree_modify` needs the most. As built, `segmenttree_build`'s bound adds a literal, and it needs 216.
      - **A trivial answer the intent allows still fails it:** a task that a constant or a parameter meets pays its top tiers for no work.
      - **It tests what the reward pays.** A trivial def that verifies reaches the 0.80 tier, and the 0.90 tier when its checked run is right on every held-out input, as `(return 0)`'s is on `lcm_int`. A trivial def the verifier can't prove earns no more than its parts do.
      - **It's a finite search, not a proof:** an `i64` answer of 2 that the spec doesn't mention passes it. Review covers what it misses.
@@ -2141,6 +2141,21 @@ D1–D11 come from the design spec, *MFL: A Machine-First Language — Design Sp
     - `gym/import_vericoding.py` lists the 403 in order and writes a batch's Dafny sources.
 
     The first batch of 50 follows in its own PR.
+  - **As built (2026-12-02):**
+    - **Rule 1:** 9 weak specs are strengthened, 8 from the first batch and `counting_bits`, each to the one answer, or the answers, its problem allows. `lcm_int` states the least common multiple through a posed `gcd`, which costs check 5 about Euclid's depth. `bubble_sort` stays as it is and out: its intent, a question about proving bubble sort's time complexity, doesn't say whether n counts swaps or comparisons, and check 6 fails it, since `(return 0)` verifies.
+    - **Rule 4,** each edge measured on the reference's checked run:
+
+      | Port | Measure | Worst input | Edge | Bound | Steps at the bound |
+      |---|---|---|---|---|---|
+      | `trial_division_naive` | n | a prime | 250,006 | 100,000 | 7,999,178 at 99,991 |
+      | `sieve_method` | n | any | 373 | 350, lowered from 500 | 16,970,731 |
+      | `counting_bits` | n | any | 1,621 | 960 | 7,073,842 |
+      | `modp` | n | any p | 998, by call depth | 998 | 32,288, depth 1,000 |
+      | `segmenttree_build` | r − l | any l | 16,910 | 16,000 | 18,841,155 |
+
+      `counting_bits`' rewritten reference costs about 7.7n² steps against the first one's 22n². Its bound stays at 960, the first one's edge, so a reply whose invariants cost as much still fits. `segmenttree_build`'s bound, as `(<= (- r l) 16000)`, doesn't narrow D88's draws, so every kept range has at most 10 keys.
+    - **Check 6** passes on the 35 ports and on every pool port but `bubble_sort`.
+    - **The pool** has 40 tasks from 50 ports, 33 to train on and 7 held out.
 - **Why:**
   - **A weak spec pays for no work.** On `lcm_int`, `(return 0)` verifies, so a reply that returns 0 reaches the reward's 0.90 tier. Check 4 can't show it, since `mutants` changes one operator, literal, branch or statement of the reference at a time. Models find such answers: on 4 of the 9, the Dafny that verified in vericoding's own runs returns the trivial answer.
   - **Leaving weak specs out** loses about half of what's ported: 9 of the first batch's 17 ports.
