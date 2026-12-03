@@ -3891,15 +3891,15 @@ The first 50 tasks in D127's order are ported. 45 are added to `gym/pool/vericod
   - **`can_complete_circuit`'s** weakness is one check 6 can't show: any result below −1 met it, and −2 isn't a candidate.
   - **`next_greater_element`'s** new `requires` narrows its inputs, as its statement says nums1 is a subset of nums2. Without it, a value missing from nums2 could have any answer.
   - **`unique_digits`** reads "all elements" as keeping repeats, as HumanEval's own solution does. **`order_by_points`** keeps the Dafny spec's digit sum of a negative number, that of its absolute value: HumanEval's example signs the first digit, and vericoding's statement doesn't say.
-- **12 are bounded under rule 4,** each edge measured on the reference's checked run as check 5 runs it:
+- **12 are bounded,** 11 under rule 4. Each edge was measured by the port's agent on the reference's checked run, as check 5 runs it. Re-measured here, the steps at the bound are the same for APPS 960, APPS 666, APPS 45 and `is_cube`:
 
   | Port | Measure | Edge | Bound | Steps at the bound |
   |---|---|---|---|---|
   | APPS 960 | n and k, worst with n prime and k = n | 906 | 850 | 17,247,366 at 839 |
-  | APPS 128 | n, worst with k ≥ n/2 | 1,999, by call depth | 1,990 | 90,641 at depth 996 |
+  | APPS 128 | n, worst with k ≥ n/2 | 1,999, by call depth | 1,990 | 150,423, and its `ensures` 90,641 at depth 996 |
   | APPS 666 | n | 829,091 | 800,000 | 19,299,979 |
   | APPS 45 | n, worst with k = 1 | 12,599 | 12,000 | 18,344,610 at 11,880 |
-  | APPS 4585 | x | 68,587,153,635 | 1,000,000,000, APPS's own | 2,414,952 |
+  | APPS 4585 | x | 68,587,153,635 | 1,000,000,000 | 2,414,952 |
   | APPS 472 | n, worst with no solution | 451,583 | 100,000 | 4,463,065 |
   | `make_a_pile` | n | 1,529 | 1,000 | 8,581,536 |
   | `tribonacci` | n | 1,208 | 1,000 | 13,727,970 |
@@ -3912,8 +3912,8 @@ The first 50 tasks in D127's order are ported. 45 are added to `gym/pool/vericod
   - **`get_odd_collatz`'s bound isn't one check 5 needs.** B17 has no `decreases *`, so its spec assumes the sequence reaches 1 within 300 steps, and every n up to 10,000 does, within 261. Without the bound, check 4's property tests, which drop an input that runs past 1M steps, would take hours, so it was set at 10,000. That's beyond rule 4's letter, so it's in the decisions waiting.
 - **The other 31 enter as their Dafny specs say,** with B17's forms and D60's ranges: `largest_prime_factor`, `product_except_self`, `is_multiply_prime`, `pluck`, `majority_element`, `fizz_buzz`, `move_one_ball`, `make_a_pile`, `add`, `rolling_max`, `can_arrange`, `sum_of_squares_of_first_n_odd_numbers`, `replace_greater`, `count_less_than`, `is_nested`, `pairs_sum_to_zero`, `is_divisible_by_11`, `double_array_elements`, `rotate_right`, `is_cube`, `tribonacci`, `generate_integers`, `f`, and APPS 960, 966, 2612, 1766, 128, 4585, 491 and 472.
 - **Set aside, not added, all 5 from APPS:**
-  - **APPS 2486's Dafny spec contradicts its statement.** Its greedy resets the running total when a card fails, and the right one doesn't. For cards [6, 5, 4] with K = 10 every card is necessary, but the spec forces 1, and a brute force disagrees with it on 807 of 3,000 small inputs. Rule 1 adds clauses and keeps the source's, so it can't mend a wrong one. It's in the decisions waiting.
-  - **APPS 864, 2550, 986 and 2202** fail check 5, which keeps 4, 10, 2 and 5 of 25 inputs. Each takes a count n beside a vector whose length must equal it, and D88 draws n on its own, so the two rarely agree. APPS 2550's `exists` over redistributions can't be decided either. They join the roadmap's item on draws. APPS 986's spec was weak too: vericoding's solution returns 0, and its port states the least cost over every choice of book to remove.
+  - **APPS 2486's Dafny spec contradicts its statement.** Its greedy resets its running total when a card fails. For cards [6, 5, 4] with K = 10 every card is necessary, but the spec forces 1, and a brute force over the statement's definition disagrees with it on 807 of 3,000 small inputs. Rule 1 adds clauses and keeps the source's, so it can't mend a wrong one. It's in the decisions waiting.
+  - **APPS 864, 2550, 986 and 2202** fail check 5, which keeps 4, 10, 2 and 5 of 25 inputs. Each takes a count beside a vector whose length must equal it, and D88 draws the count on its own, so the two rarely agree. APPS 2550's `exists` over redistributions can't be decided either. They join the roadmap's item on draws. APPS 986's spec was weak too: vericoding's solution returns 0, and its port states the least cost over every choice of book to remove.
   - **Their ports are kept outside the repository,** and their Dafny sources aren't committed. `--pool` writes the sources again.
 - **Other deviations from the Dafny specs,** beyond B17's forms and D60's ranges:
   - **Predicates written out:** APPS 966, 4585, 45, 2406, 2612, 128 and 472 state their input predicate's conditions as `requires`, so D88's draws read the ranges. APPS 960, 1329, 666, 1766 and 491 call theirs, and the draws read nothing through a call.
@@ -3933,6 +3933,8 @@ The first 50 tasks in D127's order are ported. 45 are added to `gym/pool/vericod
 - **Codex's review** (`gpt-5.6-sol`), told not to read the secret, found every added clause and every header but one faithful. APPS 4585's header left out x ≥ 1, and now gives it. It also found:
   - three D60 ranges that exclude more than a computation needs: `pairs_sum_to_zero`'s over every pair, `can_complete_circuit`'s over every start, and APPS 2406's over raw suffix sums, where the reference sums heights less their indices. They're kept, as `bubble_sort`'s was;
   - `is_divisible_by_11`'s division, above.
+- **Codex's fact-check** of this entry, the README and the roadmap against the records found 3 problems, all fixed. The bounds counted 12 under rule 4, where `get_odd_collatz`'s isn't. APPS 128's steps were its `ensures` check's alone. And APPS 864's count is m, not n.
+  - **Resting on the agents' reports:** the edges, the draws' counts and the brute-force checks. Codex reproduced APPS 1329's brute force up to 12 and its six values, and APPS 2406's clause on all 847 small increasing inputs it tried.
 - **Tests:** `gym/test_pool.py`, `gym/test_split.py` ("40 problems held out, 48 to train on") and `gym/test_harness.py` pass.
 - **Updated:** `gym/pool/vericoding/`, `gym/pool.jsonl`, `gym/import_vericoding.py`, `gym/harness.py`; the README's status and WP11 row; the roadmap's recent work, decisions waiting, critical path and Phase 2.
 - **Interfaces touched:** none.
