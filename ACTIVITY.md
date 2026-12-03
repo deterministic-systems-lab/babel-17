@@ -3842,3 +3842,97 @@ The owner accepted D127. Its four rules are built, and 12 more tasks enter the p
 - **Codex's re-check** confirmed two of the fixes and found that the first fix had broken `--try`. Its verdict ignored check 4 even in a full run, and the JSON still read `"enters": true` when check 4 was skipped. Both are fixed: a full run counts check 4, and a skipped one leaves `enters` null. D127's cost line still gave 126 as the most defs, and now gives 216, as built. It still disagrees on the cap, which stays as D127 states it.
 - **Updated:** DECISIONS (D127 accepted and as built; D123's heading), `gym/pool.py`, `gym/test_pool.py`, `gym/import_vericoding.py`, `gym/pool/`, `gym/pool.jsonl`, `gym/pool-ports.jsonl`; the README's status and WP11 row; the roadmap's recent work, decisions waiting, critical path and Phase 2.
 - **Interfaces touched:** none.
+
+## 2026-12-03 · D127's first batch: 50 of vericoding's tasks, 45 in the pool
+
+The first 50 tasks in D127's order are ported. 45 are added to `gym/pool/vericoding/`, each beside its Dafny source and with a reference def that verifies. All 45 enter under the secret: 42 to train on and 3 held out. 5 are set aside. The pool has 85 tasks from 95 ports: 75 to train on and 10 held out.
+
+- **Which tasks:** the first 75 in `--order`, less 25 that pose a problem the test set, the pool or an earlier task poses (rule 3). The 50 are 20 from HumanEval, 13 from Verina and 17 from APPS. Skipped:
+  - **11 for a test-set problem:**
+    - `unique` and `uniqueSorted`, both HumanEval/34, the sorted distinct values: `dedup_sorted`, as the table already has NumPy's `unique`;
+    - `RemoveDuplicates`, the count of a sorted array's distinct values: `dedup_sorted`;
+    - `MergeSortedLists`: `merge_sorted`;
+    - `SquareRoot`, and `IsPerfectSquareFn`, which its integer square root decides: `isqrt`;
+    - `LinearSearch`, a key's first index: `find`;
+    - `LastPosition`, a key's last index in a sorted array: `binary_search`, as the table has AlgoVeri's `linear_search`;
+    - `MaxArray`: `max_element`;
+    - `BelowZero`, the running totals from 0 with whether one is negative: `prefix_sums`;
+    - `fib`, HumanEval/55: `fib`.
+  - **11 for a pool problem:**
+    - three maximum subarray sums: `maximum_subarray_sum`;
+    - four longest increasing subsequences, and `IncreasingTriplet`, whether one of length 3 exists: `longest_increasing_subsequence`;
+    - `FindEvenNumbers`: `partition_evens_odds`, whose evens it is;
+    - `IsSublist`, whether one list occurs in another: `string_search_naive`;
+    - `count_up_to`, HumanEval/96, the primes below n: `sieve_method`, which gives them as flags.
+  - **3 for an earlier task's problem:** `MajorityElement` on integers, as `majority_element` on naturals; `MinimumRightShifts`, as `move_one_ball`, which asks whether any right shift sorts; and `get_odd_collatz_unsorted`, HumanEval/123 as `get_odd_collatz` is.
+  - **Codex judged the 75 on its own,** from their statements, the test set, the pool and the table, and skipped the same 25.
+- **14 specs were weak and are strengthened under rule 1,** each from the intent shown:
+
+  | Port | Intent | What the spec now says too | Goals |
+  |---|---|---|---|
+  | `unique_digits` | HumanEval/104: "a sorted list of all elements that hasn't any even digit" | each element is in the result as often as in x | 100 |
+  | `order_by_points` | HumanEval/145: "order them based on their index in original list" | elements with the same digit sum keep the input's order | 267 |
+  | `get_odd_collatz` | HumanEval/123, as its description is a stub | the result is strictly increasing and holds exactly the odd terms of n's Collatz sequence | 248 |
+  | `remove_duplicates` | HumanEval/26, a stub too | the result is a's elements that occur once, in a's order | 65 |
+  | `decode_cyclic` | HumanEval/38, a stub too | each group's third element, which the Dafny spec left free | 53 |
+  | `can_complete_circuit` | Verina: "Otherwise, return -1" | the result is at least −1 | 133 |
+  | `unique_product` | Verina: "the product of all distinct integers" | the result is that product, 1 for an empty array, where the Dafny spec said `true` | 64 |
+  | `max_strength` | Verina: "the maximum product of any such subset" | the result is at least every non-empty subset's product, and equals one | 407 |
+  | `rain` | Verina: "the total amount of rainwater that can be trapped" | the result is the sum, over the bars, of the lower of the highest bars on each side, less the bar | 72 |
+  | `next_greater_element` | Verina: "the first element greater than x that appears to the right of x" | each answer is that element in nums2, or −1; and nums1's values are in nums2 | 69 |
+  | APPS 45 | "the maximum possible greatest common divisor" | every element is a multiple of the largest d that divides n with d·k(k+1)/2 ≤ n | 219 |
+  | APPS 2406 | "Return the final stable heights" | at most one pair of neighbours is equal | 113 |
+  | APPS 1329 | "count how many divisors of N! have exactly 75 divisors" | the result is that count | 240 |
+  | APPS 666 | "Find the n-th element" | the result is n less the triangular number of the blocks before n's | 35 |
+
+  - **On 6 of them, vericoding's Dafny solution gives an answer the intent rules out:** APPS 1329's returns 0 and APPS 666's 1; APPS 45's gives [1, 11] for n = 12 and k = 2, where gcd 4 is possible; APPS 2406's spreads the total evenly, [1, 1, 1] for [0, 1, 2], which is already stable; `decode_cyclic`'s puts each group's first element third; and `unique_digits`' drops repeats.
+  - **APPS 2406's clause** is a theorem about the process (Codeforces 1392F), not the statement's words: a clause that simulates the minutes can't be evaluated, since their number grows with the heights. With the sum and stability it leaves one answer, and a simulation on 3,000 random inputs agrees.
+  - **APPS 1329's** Dafny spec names the count through a stub whose body is 0. The port defines it: exponent choices for the primes up to n whose divisor counts multiply to 75. It matches a brute force up to N = 12 and the editorial's formula at six N up to 100, where it gives the sample's 543.
+  - **`can_complete_circuit`'s** weakness is one check 6 can't show: any result below −1 met it, and −2 isn't a candidate.
+  - **`next_greater_element`'s** new `requires` narrows its inputs, as its statement says nums1 is a subset of nums2. Without it, a value missing from nums2 could have any answer.
+  - **`unique_digits`** reads "all elements" as keeping repeats, as HumanEval's own solution does. **`order_by_points`** keeps the Dafny spec's digit sum of a negative number, that of its absolute value: HumanEval's example signs the first digit, and vericoding's statement doesn't say.
+- **12 are bounded under rule 4,** each edge measured on the reference's checked run as check 5 runs it:
+
+  | Port | Measure | Edge | Bound | Steps at the bound |
+  |---|---|---|---|---|
+  | APPS 960 | n and k, worst with n prime and k = n | 906 | 850 | 17,247,366 at 839 |
+  | APPS 128 | n, worst with k ≥ n/2 | 1,999, by call depth | 1,990 | 90,641 at depth 996 |
+  | APPS 666 | n | 829,091 | 800,000 | 19,299,979 |
+  | APPS 45 | n, worst with k = 1 | 12,599 | 12,000 | 18,344,610 at 11,880 |
+  | APPS 4585 | x | 68,587,153,635 | 1,000,000,000, APPS's own | 2,414,952 |
+  | APPS 472 | n, worst with no solution | 451,583 | 100,000 | 4,463,065 |
+  | `make_a_pile` | n | 1,529 | 1,000 | 8,581,536 |
+  | `tribonacci` | n | 1,208 | 1,000 | 13,727,970 |
+  | `largest_prime_factor` | n, worst at smooth numbers | 151,199 | 100,000 | 13,207,934 at 98,280 |
+  | `is_cube` | n | 1,172,189 | 1,000,000 | 17,065,070 |
+  | `fizz_buzz` | n | 998, by call depth | 998 | 14,472,862 at depth 1,000 |
+  | `get_odd_collatz` | n | 6.6 to 8.4 million, with the 300 steps raised | 10,000 | 3,334,286 at 6,171 |
+
+  - **APPS 960, `make_a_pile` and `tribonacci`** are bounded below their edges, as `counting_bits` is, so a reply whose loop invariants cost more than the reference's still fits.
+  - **`get_odd_collatz`'s bound isn't one check 5 needs.** B17 has no `decreases *`, so its spec assumes the sequence reaches 1 within 300 steps, and every n up to 10,000 does, within 261. Without the bound, check 4's property tests, which drop an input that runs past 1M steps, would take hours, so it was set at 10,000. That's beyond rule 4's letter, so it's in the decisions waiting.
+- **The other 31 enter as their Dafny specs say,** with B17's forms and D60's ranges: `largest_prime_factor`, `product_except_self`, `is_multiply_prime`, `pluck`, `majority_element`, `fizz_buzz`, `move_one_ball`, `make_a_pile`, `add`, `rolling_max`, `can_arrange`, `sum_of_squares_of_first_n_odd_numbers`, `replace_greater`, `count_less_than`, `is_nested`, `pairs_sum_to_zero`, `is_divisible_by_11`, `double_array_elements`, `rotate_right`, `is_cube`, `tribonacci`, `generate_integers`, `f`, and APPS 960, 966, 2612, 1766, 128, 4585, 491 and 472.
+- **Set aside, not added, all 5 from APPS:**
+  - **APPS 2486's Dafny spec contradicts its statement.** Its greedy resets the running total when a card fails, and the right one doesn't. For cards [6, 5, 4] with K = 10 every card is necessary, but the spec forces 1, and a brute force disagrees with it on 807 of 3,000 small inputs. Rule 1 adds clauses and keeps the source's, so it can't mend a wrong one. It's in the decisions waiting.
+  - **APPS 864, 2550, 986 and 2202** fail check 5, which keeps 4, 10, 2 and 5 of 25 inputs. Each takes a count n beside a vector whose length must equal it, and D88 draws n on its own, so the two rarely agree. APPS 2550's `exists` over redistributions can't be decided either. They join the roadmap's item on draws. APPS 986's spec was weak too: vericoding's solution returns 0, and its port states the least cost over every choice of book to remove.
+  - **Their ports are kept outside the repository,** and their Dafny sources aren't committed. `--pool` writes the sources again.
+- **Other deviations from the Dafny specs,** beyond B17's forms and D60's ranges:
+  - **Predicates written out:** APPS 966, 4585, 45, 2406, 2612, 128 and 472 state their input predicate's conditions as `requires`, so D88's draws read the ranges. APPS 960, 1329, 666, 1766 and 491 call theirs, and the draws read nothing through a call.
+  - **Guard conjuncts a clause already implies,** so a checked run can bound a quantifier: in APPS 960, 2612 and 472, `majority_element`, `largest_prime_factor`, `is_multiply_prime`, `is_divisible_by_11`, APPS 45 and APPS 666.
+  - **Renamed:** `replace`, which B17-1 reserves, as `replace_greater`; `sorted` as `sorted_seq`; and `is_cube`'s binder `r`, which shadowed its result, as `k`.
+  - **APPS 491's** spec calls string conversions that vericoding defines only in its solution. B17 has no strings, so the port states the two deletions arithmetically, the same for every n with |n| ≥ 10.
+  - **`decode_cyclic`'s** first clause has its equality's sides swapped. In Dafny's order, the spec's own bounds goal on `s[i+2]` came back unknown.
+  - **`is_divisible_by_11`'s** `exists` gains `(== k (/ n 11))`, so its spec reads close to its answer. B17's `/` rounds a negative n's quotient the other way from Dafny's, but the clause also needs 11k = n, so it holds only where n/11 is exact either way.
+  - **Dropped:** ghost-fns' `ensures`, since B17's have none and each follows from the body, and preamble items the spec doesn't use.
+  - **What statements say that isn't added:** `product_except_self`'s "without division" and its O(n), since nothing rewards speed (D30); `add`'s "non-empty", which would only narrow its inputs; and `is_cube`'s negative numbers, which the Dafny `nat` excludes.
+- **Draws:** under made-up keys, 22 of `next_greater_element`'s 25 kept inputs have an empty nums1, and 24 of `majority_element`'s have one element. APPS 960's, 1329's and 666's are mostly 10 or less, since their predicates are calls, and `largest_prime_factor`'s go no higher than 76,923, the most a draw can decide primality on in 1M steps. APPS 2406 keeps 29 to 48 of 10,000 draws, so another key could keep fewer than 25. Under the secret it keeps 25. These join the roadmap's item on draws.
+- **How:**
+  - **The importer:** `--pool` wrote the 50 sources. 29 of the 403 candidates, all from APPS and 3 of them here, have no solution in vericoding's repository, though its results record one, so their sources say so. The harness now reads a pool port's Dafny source beside it, where earlier ports' sources are in `gym/tasks/`.
+  - **Ten agents** ported five tasks each, each in its own worktree and told not to read the secret, with `gym/pool.py --try` running the six checks under a made-up key. Each wrote the spec, strengthened where weak, and ran checks 1, 2, 5 and 6 before any proof. HumanEval's prompts came from its repository, for the stubs.
+  - **The checks under the secret** agree with the made-up key's on every port.
+  - **Check 4** ran 1,161 mutants on the 45, and none that survives gives a different answer, so nothing is added to `ALLOWED`. The ports' goals run from 6 to 407.
+- **Codex's review** (`gpt-5.6-sol`), told not to read the secret, found every added clause and every header but one faithful. APPS 4585's header left out x ≥ 1, and now gives it. It also found:
+  - three D60 ranges that exclude more than a computation needs: `pairs_sum_to_zero`'s over every pair, `can_complete_circuit`'s over every start, and APPS 2406's over raw suffix sums, where the reference sums heights less their indices. They're kept, as `bubble_sort`'s was;
+  - `is_divisible_by_11`'s division, above.
+- **Tests:** `gym/test_pool.py`, `gym/test_split.py` ("40 problems held out, 48 to train on") and `gym/test_harness.py` pass.
+- **Updated:** `gym/pool/vericoding/`, `gym/pool.jsonl`, `gym/import_vericoding.py`, `gym/harness.py`; the README's status and WP11 row; the roadmap's recent work, decisions waiting, critical path and Phase 2.
+- **Interfaces touched:** none.
