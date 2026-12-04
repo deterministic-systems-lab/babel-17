@@ -4016,3 +4016,18 @@ The next 50 tasks in D127's order are ported. 42 are added to `gym/pool/vericodi
 - **Tests:** `gym/test_pool.py`, `gym/test_split.py` ("40 problems held out, 48 to train on") and `gym/test_harness.py` pass.
 - **Updated:** `gym/pool/vericoding/`, `gym/pool.jsonl`, `gym/pool.py`'s allowed survivors; the README's WP11 row; the roadmap's recent work, decisions waiting, critical path and Phase 2.
 - **Interfaces touched:** none.
+
+## 2026-12-04 · The contest problems behind the decisions D127's batches left
+
+Each of vericoding's APPS tasks names its problem in APPS's test set, which records the problem's contest URL and full statement. Those statements, and DafnyBench's copy of `bubble_sort`'s original file, settle three of the questions D127's batches left for the owner. The statements are APPS's copies, since Codeforces and Stack Overflow refuse automated fetches.
+
+- **APPS 1623 and 2486: the Dafny specs are wrong, as the batches found.**
+  - APPS 1623 is Codeforces 1204B. Its first example is n = 4 and l = r = 2, and its answer is 5 and 7, where the Dafny maximum gives 30.
+  - APPS 2486 is AtCoder ARC 070 B, "No Need". It defines an unnecessary card as vericoding's statement does, and under that definition no card in [6, 5, 4] with K = 10 is unnecessary, by brute force, where the Dafny greedy forces 1.
+  - vericoding's Verus and Lean versions of both tasks are wrong too: the Verus maximum is the Dafny one, the Lean maximum is n·2^(r−1), and both keep the greedy. Its quality checks flag no issue on any of the six, and none of its open issues reports them. The commit D127 ported from is still its latest.
+- **APPS 1797: the contest problem isn't ambiguous.** Codeforces 884C says "the subway must be built according to the Law even after changes", so p stays a permutation and the answer on p = [1, 2, 3] is 5. vericoding's statement leaves that out.
+- **`bubble_sort`: its count is the swaps.** DafnyBench keeps the original file, whose body adds 1 only when it swaps a pair with `a[j] > a[j+1]`, so the count is the swaps, which equal the inversions. It sorts the array too, but its one `ensures` is the bound: the Stack Overflow question it cites asks how to prove bubble sort's running time. Whether the sorted array is part of its answer is still open.
+- **Not settled:** APPS 792's contest problem, Codeforces 893D, bounds the limit d by 10^9, and its editorial, which might give a normal form for the deposit schedules, couldn't be fetched. APPS 826's, AtCoder ARC 109 B, bounds n by 10^18, above its rule-4 bound. Check 4's time is the harness's own question.
+- **vericoding's paper** says an LLM translated the APPS problems to Dafny, and that the benchmark keeps "incomplete, inconsistent, or non-compilable" specs on purpose, since repairing a spec is part of the work. In its hand-checked sample, about 9% of specs were too weak and 15% poorly translated.
+- **Updated:** the roadmap's decisions waiting on `bubble_sort`, the contradicting specs and APPS 1797.
+- **Interfaces touched:** none.
