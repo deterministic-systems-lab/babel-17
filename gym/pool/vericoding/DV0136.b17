@@ -1,0 +1,26 @@
+(module copy
+  (header
+    (purpose "Return a copy of dest in which the length elements starting at index d_start are replaced by the length elements of src starting at index s_start.")
+    (invariants "The result has dest's length. Its elements before d_start and from d_start + length on are dest's, and for each i from 0 to length - 1 its element at d_start + i is src's at s_start + i.")
+    (failures "None. The precondition keeps s_start, d_start and length non-negative, s_start + length within src and d_start + length within dest. Allocation failure aborts."))
+  (spec copy
+    (params (src (ref (slice i64))) (s_start i64) (dest (ref (slice i64))) (d_start i64) (length i64))
+    (returns (result (vec i64)))
+    (requires
+      (>= s_start 0)
+      (>= d_start 0)
+      (>= length 0)
+      (>= (len src) (+ s_start length))
+      (>= (len dest) (+ d_start length)))
+    (ensures
+      (== (len result) (len dest))
+      (forall ((i int)) (=> (and (<= 0 i) (< i d_start)) (== (idx result i) (idx dest i))))
+      (forall ((i int)) (=> (and (<= (+ d_start length) i) (< i (len result))) (== (idx result i) (idx dest i))))
+      (forall ((i int)) (=> (and (<= 0 i) (< i length)) (== (idx result (+ d_start i)) (idx src (+ s_start i))))))
+    (effects alloc))
+  (def copy
+    (body
+      (return (seq-build (len dest) (fn (i)
+        (if (and (<= d_start i) (< i (+ d_start length)))
+          (idx src (+ s_start (- i d_start)))
+          (idx dest i))))))))

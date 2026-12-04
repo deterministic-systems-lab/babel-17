@@ -1,0 +1,46 @@
+(module has_close_elements
+  (header
+    (purpose "Decide whether some two elements at different positions of a list of integers differ by less than a non-negative threshold.")
+    (invariants "The result is false exactly when every two elements at different positions differ by at least the threshold.")
+    (failures "None. The precondition requires every two elements' absolute difference to fit in i64."))
+  (ghost-fn abs_diff ((a int) (b int)) int
+    (body (if (>= a b) (- a b) (- b a))))
+  (spec has_close_elements
+    (params (numbers (ref (slice i64))) (threshold i64))
+    (returns (result bool))
+    (requires
+      (forall ((i int) (j int))
+        (=> (and (and (<= 0 i) (< i (len numbers))) (and (<= 0 j) (< j (len numbers))))
+            (in_i64 (abs_diff (idx numbers i) (idx numbers j)))))
+      (>= threshold 0))
+    (ensures
+      (== (not result)
+          (forall ((i int) (j int))
+            (=> (and (and (and (<= 0 i) (< i (len numbers))) (and (<= 0 j) (< j (len numbers)))) (!= i j))
+                (>= (abs_diff (idx numbers i) (idx numbers j)) threshold)))))
+    (effects))
+  (def has_close_elements
+    (body
+      (let n i64 (len numbers))
+      (let-mut i i64 0)
+      (while (< i n)
+        (invariant (and (<= 0 i) (<= i n)))
+        (invariant (forall ((p int) (q int))
+          (=> (and (and (and (<= 0 p) (< p i)) (and (<= 0 q) (< q n))) (!= p q))
+              (>= (abs_diff (idx numbers p) (idx numbers q)) threshold))))
+        (decreases (- n i))
+        (let-mut j i64 0)
+        (while (< j n)
+          (invariant (and (<= 0 j) (<= j n)))
+          (invariant (forall ((q int))
+            (=> (and (and (<= 0 q) (< q j)) (!= i q))
+                (>= (abs_diff (idx numbers i) (idx numbers q)) threshold))))
+          (decreases (- n j))
+          (let a i64 (idx numbers i))
+          (let b i64 (idx numbers j))
+          (assert (in_i64 (abs_diff a b)))
+          (let d i64 (if (>= a b) (- a b) (- b a)))
+          (if (and (!= i j) (< d threshold)) (return true) (block))
+          (set j (+ j 1)))
+        (set i (+ i 1)))
+      (return false))))

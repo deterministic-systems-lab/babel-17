@@ -1,0 +1,112 @@
+(module nth_ugly_number
+  (header
+    (purpose "Return the nth ugly number, counting from 1, where the ugly numbers are the positive integers whose only prime factors are 2, 3 and 5, in ascending order, the first being 1.")
+    (invariants "The result is positive and ugly, and exactly n - 1 ugly numbers are less than it. A positive integer is ugly when dividing out its factors 2, 3 and 5 leaves 1.")
+    (failures "None. The precondition bounds n by 63."))
+  (ghost-fn is_ugly_helper ((n int)) bool
+    (requires (> n 0))
+    (decreases n)
+    (body
+      (if (== n 1) true
+        (if (== (% n 2) 0) (is_ugly_helper (/ n 2))
+          (if (== (% n 3) 0) (is_ugly_helper (/ n 3))
+            (if (== (% n 5) 0) (is_ugly_helper (/ n 5)) false))))))
+  (ghost-fn is_ugly ((n int)) bool
+    (body (and (> n 0) (is_ugly_helper n))))
+  (ghost-fn ugly_below ((m int)) int
+    (requires (>= m 0))
+    (decreases m)
+    (body (if (== m 0) 0 (+ (ugly_below (- m 1)) (if (is_ugly (- m 1)) 1 0)))))
+  (spec nth_ugly_number
+    (params (n i64))
+    (returns (result i64))
+    (requires (> n 0) (<= n 63))
+    (ensures
+      (> result 0)
+      (is_ugly result)
+      (== (ugly_below result) (- n 1)))
+    (effects))
+  (spec check_ugly
+    (params (m i64))
+    (returns (r bool))
+    (requires (> m 0))
+    (ensures (== r (is_ugly m)))
+    (effects))
+  (def check_ugly
+    (body
+      (let-mut x i64 m)
+      (while (!= x 1)
+        (invariant (>= x 1))
+        (invariant (== (is_ugly_helper x) (is_ugly_helper m)))
+        (decreases x)
+        (if (== (% x 2) 0)
+          (set x (/ x 2))
+          (if (== (% x 3) 0)
+            (set x (/ x 3))
+            (if (== (% x 5) 0)
+              (set x (/ x 5))
+              (return false)))))
+      (return true)))
+  (ghost-fn pow2 ((e int)) int
+    (requires (>= e 0))
+    (decreases e)
+    (body (if (== e 0) 1 (* 2 (pow2 (- e 1))))))
+  (lemma pow2_ugly (params (e int))
+    (requires (>= e 0))
+    (ensures (>= (pow2 e) 1) (is_ugly (pow2 e)))
+    (decreases e)
+    (body
+      (if (> e 0)
+        (block
+          (call pow2_ugly (- e 1))
+          (assert (== (pow2 e) (* 2 (pow2 (- e 1)))))
+          (assert (== (/ (pow2 e) 2) (pow2 (- e 1))))
+          (assert (== (% (pow2 e) 2) 0)))
+        (block))))
+  (lemma pow2_mono (params (a int) (b int))
+    (requires (<= 0 a) (<= a b))
+    (ensures (<= (pow2 a) (pow2 b)))
+    (decreases b)
+    (body
+      (if (< a b)
+        (block (call pow2_mono a (- b 1)) (call pow2_ugly (- b 1)))
+        (block))))
+  (lemma pow2_62 (params)
+    (ensures (== (pow2 62) 4611686018427387904))
+    (body
+      (assert (== (pow2 8) 256))
+      (assert (== (pow2 16) 65536))
+      (assert (== (pow2 24) 16777216))
+      (assert (== (pow2 32) 4294967296))
+      (assert (== (pow2 40) 1099511627776))
+      (assert (== (pow2 48) 281474976710656))
+      (assert (== (pow2 56) 72057594037927936))))
+  (def nth_ugly_number
+    (body
+      (call pow2_62)
+      (call pow2_ugly (- n 1))
+      (let-mut m i64 1)
+      (let-mut count i64 0)
+      (ghost-let-mut e int 0)
+      (while (< count n)
+        (invariant (and (<= 0 count) (< count n)))
+        (invariant (>= m 1))
+        (invariant (== count (ugly_below m)))
+        (invariant (and (<= 0 e) (<= e count)))
+        (invariant (<= m (pow2 e)))
+        (invariant (< (pow2 e) (* 2 m)))
+        (invariant (<= m (pow2 (- n 1))))
+        (decreases (- (pow2 (- n 1)) m))
+        (call pow2_mono e (- n 1))
+        (call pow2_mono (- n 1) 62)
+        (call pow2_ugly e)
+        (let ((u bool)) (call check_ugly m))
+        (if u
+          (block
+            (if (== (+ count 1) n) (return m) (block))
+            (set count (+ count 1)))
+          (block))
+        (ghost-set e (if (== m (pow2 e)) (+ e 1) e))
+        (set m (+ m 1))
+        (call pow2_mono e (- n 1)))
+      (return m))))

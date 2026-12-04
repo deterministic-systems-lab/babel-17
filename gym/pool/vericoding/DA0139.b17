@@ -1,0 +1,50 @@
+(module solve
+  (header
+    (purpose "Store a nuts in boxes, given b divisors and boxes of at most k sections each, where a box holding x divisors has x + 1 sections and each section holds at most v nuts. Return the least number of boxes that can hold all the nuts.")
+    (invariants "The result is between 1 and 1009. numBoxes boxes hold v * (numBoxes + min(b, (k - 1) * numBoxes)) nuts. The result's boxes hold at least a nuts, and no smaller positive number of boxes does.")
+    (failures "None. The precondition keeps k from 2 to 1000 and a, b and v from 1 to 1000."))
+  (ghost-fn min ((x int) (y int)) int
+    (body (if (<= x y) x y)))
+  (ghost-fn box_capacity ((num_boxes int) (k int) (b int) (v int)) int
+    (requires (>= num_boxes 0))
+    (body (* v (+ num_boxes (min b (* (- k 1) num_boxes))))))
+  (ghost-fn can_store_nuts ((num_boxes int) (k int) (a int) (b int) (v int)) bool
+    (requires (>= num_boxes 0))
+    (body (<= a (box_capacity num_boxes k b v))))
+  (ghost-fn is_minimal_solution ((result int) (k int) (a int) (b int) (v int)) bool
+    (requires (>= result 1))
+    (body (and (can_store_nuts result k a b v)
+               (or (== result 1) (not (can_store_nuts (- result 1) k a b v))))))
+  (spec solve
+    (params (k i64) (a i64) (b i64) (v i64))
+    (returns (result i64))
+    (requires
+      (<= 2 k)
+      (<= k 1000)
+      (<= 1 a)
+      (<= a 1000)
+      (<= 1 b)
+      (<= b 1000)
+      (<= 1 v)
+      (<= v 1000))
+    (ensures
+      (>= result 1)
+      (<= result 1009)
+      (is_minimal_solution result k a b v)
+      (exists ((i int))
+        (and (and (and (and (<= 1 i) (<= i 1009)) (can_store_nuts i k a b v)) (== result i))
+             (forall ((j int)) (=> (and (<= 1 j) (< j i)) (not (can_store_nuts j k a b v)))))))
+    (effects))
+  (def solve
+    (body
+      (let-mut i i64 1)
+      (while (< i a)
+        (invariant (and (<= 1 i) (<= i a)))
+        (invariant (forall ((j int)) (=> (and (<= 1 j) (< j i)) (not (can_store_nuts j k a b v)))))
+        (decreases (- a i))
+        (let t i64 (* (- k 1) i))
+        (let s i64 (if (<= b t) b t))
+        (let c i64 (* v (+ i s)))
+        (if (<= a c) (return i) (block))
+        (set i (+ i 1)))
+      (return i))))

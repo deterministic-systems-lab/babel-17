@@ -1,0 +1,62 @@
+(module solve
+  (header
+    (purpose "Given n houses numbered 1 to n around a one-way clockwise ring, and m tasks to complete in order, each at a given house, return the least time to complete them all, starting at house 1, where moving from a house to the next one clockwise takes one unit of time.")
+    (invariants "The result equals total_time(n, tasks, m): the sum, over the tasks in order, of min_time_to_complete from the previous task's house, or house 1 for the first task, to the task's house, which is the target minus the current house when the target is not behind it, and n minus the current house plus the target otherwise. It is non-negative, at least tasks[m - 1] - 1, and at most (m - 1) * n + tasks[m - 1] - 1.")
+    (failures "None. The precondition has n >= 2, m >= 1 tasks, each house from 1 to n, and every partial total in i64."))
+  (ghost-fn min_time_to_complete ((n int) (tasks (seq int)) (current_pos int) (task_index int)) int
+    (requires (>= n 2))
+    (requires (forall ((i int)) (=> (and (<= 0 i) (< i (len tasks))) (and (<= 1 (idx tasks i)) (<= (idx tasks i) n)))))
+    (requires (and (<= 1 current_pos) (<= current_pos n)))
+    (requires (and (<= 0 task_index) (< task_index (len tasks))))
+    (body
+      (if (>= (idx tasks task_index) current_pos)
+        (- (idx tasks task_index) current_pos)
+        (+ (- n current_pos) (idx tasks task_index)))))
+  (ghost-fn total_time ((n int) (tasks (seq int)) (k int)) int
+    (requires (>= n 2))
+    (requires (forall ((i int)) (=> (and (<= 0 i) (< i (len tasks))) (and (<= 1 (idx tasks i)) (<= (idx tasks i) n)))))
+    (requires (and (<= 0 k) (<= k (len tasks))))
+    (decreases k)
+    (body
+      (if (== k 0)
+        0
+        (+ (total_time n tasks (- k 1))
+           (min_time_to_complete n tasks (if (== k 1) 1 (idx tasks (- k 2))) (- k 1))))))
+  (spec solve
+    (params (n i64) (tasks (ref (slice i64))) (m i64))
+    (returns (result i64))
+    (requires
+      (>= n 2)
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len tasks))) (and (<= 1 (idx tasks i)) (<= (idx tasks i) n))))
+      (>= m 1)
+      (== (len tasks) m)
+      (forall ((i int)) (=> (and (<= 0 i) (< i m)) (in_i64 (total_time n tasks (+ i 1))))))
+    (ensures
+      (>= result 0)
+      (=> (> m 0) (>= result (- (idx tasks (- m 1)) 1)))
+      (<= result (- (+ (* (- m 1) n) (idx tasks (- m 1))) 1))
+      (== result (total_time n tasks m)))
+    (effects))
+  (def solve
+    (body
+      (let-mut pos i64 1)
+      (let-mut result i64 0)
+      (let-mut i i64 0)
+      (while (< i m)
+        (invariant (and (<= 0 i) (<= i m)))
+        (invariant (and (<= 1 pos) (<= pos n)))
+        (invariant (== pos (if (== i 0) 1 (idx tasks (- i 1)))))
+        (invariant (== result (total_time n tasks i)))
+        (invariant (>= result 0))
+        (invariant (=> (> i 0) (>= result (- pos 1))))
+        (invariant (=> (> i 0) (<= result (- (+ (* (- i 1) n) pos) 1))))
+        (decreases (- m i))
+        (let target i64 (idx tasks i))
+        (let t i64 (if (>= target pos) (- target pos) (+ (- n pos) target)))
+        (assert (== t (min_time_to_complete n tasks pos i)))
+        (assert (== (total_time n tasks (+ i 1)) (+ (total_time n tasks i) (min_time_to_complete n tasks pos i))))
+        (assert (== (* i n) (+ (* (- i 1) n) n)))
+        (set result (+ result t))
+        (set pos target)
+        (set i (+ i 1)))
+      (return result))))

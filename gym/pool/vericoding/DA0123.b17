@@ -1,0 +1,36 @@
+(module solve
+  (header
+    (purpose "Given a positive integer n, return the alternating sum f(n) = -1 + 2 - 3 + 4 - ... + (-1)^n * n.")
+    (invariants "The result equals alternating_sum(n): -1 at n = 1, and alternating_sum(n - 1) plus n for even n or minus n for odd n. So it is n / 2 for even n and n / 2 - n for odd n.")
+    (failures "None. The precondition bounds n by 999."))
+  (ghost-fn alternating_sum ((n int)) int
+    (requires (> n 0))
+    (decreases n)
+    (body (if (== n 1) -1 (+ (alternating_sum (- n 1)) (if (== (% n 2) 0) n (neg n))))))
+  (spec solve
+    (params (n i64))
+    (returns (result i64))
+    (requires (> n 0) (<= n 999))
+    (ensures
+      (== result (alternating_sum n))
+      (=> (== (% n 2) 0) (== result (/ n 2)))
+      (=> (!= (% n 2) 0) (== result (- (/ n 2) n))))
+    (effects))
+  (lemma formula (params (n int))
+    (requires (> n 0))
+    (ensures (== (alternating_sum n) (if (== (% n 2) 0) (/ n 2) (- (/ n 2) n))))
+    (decreases n)
+    (body
+      (if (> n 1)
+        (block
+          (call formula (- n 1))
+          (assert (== (alternating_sum n) (+ (alternating_sum (- n 1)) (if (== (% n 2) 0) n (neg n)))))
+          (ghost-let h int (/ n 2))
+          (if (== (% n 2) 0)
+            (block (assert (== n (* 2 h))) (assert (== (% (- n 1) 2) 1)) (assert (== (/ (- n 1) 2) (- h 1))))
+            (block (assert (== n (+ (* 2 h) 1))) (assert (== (% (- n 1) 2) 0)) (assert (== (/ (- n 1) 2) h)))))
+        (block))))
+  (def solve
+    (body
+      (call formula n)
+      (if (== (% n 2) 0) (return (/ n 2)) (return (- (/ n 2) n))))))

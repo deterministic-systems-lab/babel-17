@@ -1,0 +1,44 @@
+(module solve
+  (header
+    (purpose "Find the minimum number of days needed to finish reading a book of c pages. On day 1 the reader reads min(v1, v0) pages. On day n >= 2 they go back l pages, then read min(v1, v0 + (n - 1) * a) pages. The book is finished when the last page is read for the first time.")
+    (invariants "The result is at least 1, the position compute_position reaches after result days is at least c, and after every smaller positive number of days it is below c.")
+    (failures "None. The precondition bounds c by 999, one below the problem's 1000."))
+  (ghost-fn compute_position ((days int) (v0 int) (v1 int) (a int) (l int)) int
+    (requires (>= days 0))
+    (requires (and (and (>= v0 0) (>= v1 v0)) (and (>= a 0) (>= l 0))))
+    (decreases days)
+    (body
+      (if (== days 0)
+        0
+        (+ (if (> (- (compute_position (- days 1) v0 v1 a l) l) 0) (- (compute_position (- days 1) v0 v1 a l) l) 0)
+           (if (< v1 (+ v0 (* a (- days 1)))) v1 (+ v0 (* a (- days 1))))))))
+  (spec solve
+    (params (c i64) (v0 i64) (v1 i64) (a i64) (l i64))
+    (returns (result i64))
+    (requires
+      (and (<= 1 c) (<= c 1000))
+      (<= c 999)
+      (and (and (<= 0 l) (< l v0)) (and (<= v0 v1) (<= v1 1000)))
+      (and (<= 0 a) (<= a 1000)))
+    (ensures
+      (>= result 1)
+      (>= (compute_position result v0 v1 a l) c)
+      (forall ((days int)) (=> (and (<= 1 days) (< days result)) (< (compute_position days v0 v1 a l) c))))
+    (effects))
+  (def solve
+    (body
+      (let-mut pos i64 0)
+      (let-mut day i64 0)
+      (while (< pos c)
+        (invariant (and (<= 0 day) (<= day pos)))
+        (invariant (<= pos 2000))
+        (invariant (== pos (compute_position day v0 v1 a l)))
+        (invariant (forall ((d int)) (=> (and (<= 1 d) (< d day)) (< (compute_position d v0 v1 a l) c))))
+        (invariant (or (> day 0) (== pos 0)))
+        (decreases (- c pos))
+        (let back i64 (if (> (- pos l) 0) (- pos l) 0))
+        (let read i64 (if (< v1 (+ v0 (* a day))) v1 (+ v0 (* a day))))
+        (assert (== (compute_position (+ day 1) v0 v1 a l) (+ back read)))
+        (set pos (+ back read))
+        (set day (+ day 1)))
+      (return day))))

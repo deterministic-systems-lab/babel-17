@@ -1,0 +1,45 @@
+(module solve
+  (header
+    (purpose "Given a garden of length k and n bucket types, where bucket type i waters a continuous segment of length a[i] per hour, return the least number of hours needed to water the garden with one bucket type whose length divides k.")
+    (invariants "The result is at least 1, and equals k / a[i] for an index i whose a[i] divides k and is the largest of the a[j] that divide k.")
+    (failures "None. The precondition requires k and every a[i] to be positive, n to be the length of a and at least 1, and some a[i] to divide k."))
+  (ghost-fn valid_bucket ((k int) (bucket_size int)) bool
+    (body (and (>= bucket_size 1) (== (% k bucket_size) 0))))
+  (ghost-fn hours_needed ((k int) (bucket_size int)) int
+    (requires (valid_bucket k bucket_size))
+    (body (/ k bucket_size)))
+  (ghost-fn is_optimal_choice ((k int) (a (seq int)) (chosen_bucket int)) bool
+    (body (and (and (and (<= 0 chosen_bucket) (< chosen_bucket (len a))) (valid_bucket k (idx a chosen_bucket)))
+               (forall ((i int)) (=> (and (and (<= 0 i) (< i (len a))) (valid_bucket k (idx a i)))
+                 (<= (idx a i) (idx a chosen_bucket)))))))
+  (spec solve
+    (params (k i64) (a (ref (slice i64))) (n i64))
+    (returns (result i64))
+    (requires
+      (>= k 1)
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len a))) (>= (idx a i) 1)))
+      (== (len a) n)
+      (>= n 1)
+      (exists ((i int)) (and (and (<= 0 i) (< i (len a))) (== (% k (idx a i)) 0))))
+    (ensures
+      (>= result 1)
+      (exists ((i int)) (and (is_optimal_choice k a i) (== result (hours_needed k (idx a i))))))
+    (effects))
+  (def solve
+    (body
+      (let-mut m i64 -1)
+      (let-mut i i64 0)
+      (while (< i n)
+        (invariant (and (<= 0 i) (<= i n)))
+        (invariant (and (<= -1 m) (< m i)))
+        (invariant (=> (>= m 0) (valid_bucket k (idx a m))))
+        (invariant (forall ((j int)) (=> (and (and (<= 0 j) (< j i)) (valid_bucket k (idx a j)))
+          (and (>= m 0) (<= (idx a j) (idx a m))))))
+        (decreases (- n i))
+        (if (== (% k (idx a i)) 0)
+          (if (or (< m 0) (> (idx a i) (idx a m))) (set m i) (block))
+          (block))
+        (set i (+ i 1)))
+      (assert (>= m 0))
+      (assert (is_optimal_choice k a m))
+      (return (/ k (idx a m))))))

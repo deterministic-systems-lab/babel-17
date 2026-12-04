@@ -1,0 +1,39 @@
+(module will_it_fly
+  (header
+    (purpose "Decide whether an object q will fly: it will exactly when q is a palindrome and the sum of its elements is at most the weight limit w.")
+    (invariants "The result is true exactly when q reads the same forwards and backwards and sum_elements(q), the sum of its elements, is at most w.")
+    (failures "None. The precondition keeps each sum of q's elements from position i to the end within i64."))
+  (ghost-fn is_palindrome ((s (seq int))) bool
+    (body (forall ((i int)) (=> (and (<= 0 i) (< i (len s))) (== (idx s i) (idx s (- (- (len s) 1) i)))))))
+  (ghost-fn sum_elements ((s (seq int))) int
+    (decreases (len s))
+    (body (if (== (len s) 0) 0 (+ (idx s 0) (sum_elements (drop s 1))))))
+  (spec will_it_fly
+    (params (q (ref (slice i64))) (w i64))
+    (returns (result bool))
+    (requires (forall ((i int)) (=> (and (<= 0 i) (< i (len q))) (in_i64 (+ (idx q i) (sum_elements (drop q (+ i 1))))))))
+    (ensures (== result (and (is_palindrome q) (<= (sum_elements q) w))))
+    (effects))
+  (def will_it_fly
+    (body
+      (let n i64 (len q))
+      (let-mut pal bool true)
+      (let-mut i i64 0)
+      (while (< i n)
+        (invariant (and (<= 0 i) (<= i n)))
+        (invariant (== pal (forall ((k int)) (=> (and (<= 0 k) (< k i)) (== (idx q k) (idx q (- (- n 1) k)))))))
+        (decreases (- n i))
+        (if (!= (idx q i) (idx q (- (- n 1) i))) (set pal false) (block))
+        (set i (+ i 1)))
+      (let-mut acc i64 0)
+      (let-mut j i64 n)
+      (while (> j 0)
+        (invariant (and (<= 0 j) (<= j n)))
+        (invariant (== acc (sum_elements (drop q j))))
+        (decreases j)
+        (set j (- j 1))
+        (assert (== (drop (drop q j) 1) (drop q (+ j 1))))
+        (assert (== (sum_elements (drop q j)) (+ (idx q j) (sum_elements (drop q (+ j 1))))))
+        (set acc (+ (idx q j) acc)))
+      (assert (== (drop q 0) q))
+      (return (and pal (<= acc w))))))

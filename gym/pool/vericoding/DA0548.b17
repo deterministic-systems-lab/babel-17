@@ -1,0 +1,58 @@
+(module solve
+  (header
+    (purpose "Given an even n from 2 to 20, return the number of ways to divide n people into two round dances of n / 2 people each, where a round dance is the same under rotation and the two dances are not ordered.")
+    (invariants "The result is positive and equals expected_result(n): C(n, n / 2) * ((n / 2 - 1)!)^2 / 2, where C(n, n / 2) is n! / ((n / 2)! * (n / 2)!).")
+    (failures "None. The precondition keeps n even and from 2 to 20."))
+  (ghost-fn factorial ((n int)) int
+    (requires (>= n 0))
+    (decreases n)
+    (body (if (== n 0) 1 (* n (factorial (- n 1))))))
+  (ghost-fn valid_input ((n int)) bool
+    (body (and (and (>= n 2) (== (% n 2) 0)) (<= n 20))))
+  (ghost-fn expected_result ((n int)) int
+    (requires (valid_input n))
+    (body
+      (/ (* (/ (factorial n) (* (factorial (/ n 2)) (factorial (/ n 2))))
+            (* (factorial (- (/ n 2) 1)) (factorial (- (/ n 2) 1))))
+         2)))
+  (spec solve
+    (params (n i64))
+    (returns (result i64))
+    (requires (>= n 2) (<= n 20) (== (% n 2) 0))
+    (ensures
+      (== result (expected_result n))
+      (> result 0))
+    (effects))
+  (lemma fact_values (params)
+    (ensures
+      (== (factorial 0) 1) (== (factorial 1) 1) (== (factorial 2) 2) (== (factorial 3) 6) (== (factorial 4) 24)
+      (== (factorial 5) 120) (== (factorial 6) 720) (== (factorial 7) 5040) (== (factorial 8) 40320)
+      (== (factorial 9) 362880) (== (factorial 10) 3628800) (== (factorial 11) 39916800)
+      (== (factorial 12) 479001600) (== (factorial 13) 6227020800) (== (factorial 14) 87178291200)
+      (== (factorial 15) 1307674368000) (== (factorial 16) 20922789888000) (== (factorial 17) 355687428096000)
+      (== (factorial 18) 6402373705728000) (== (factorial 19) 121645100408832000)
+      (== (factorial 20) 2432902008176640000))
+    (body
+      (assert (== (factorial 0) 1)) (assert (== (factorial 1) 1)) (assert (== (factorial 2) 2))
+      (assert (== (factorial 3) 6)) (assert (== (factorial 4) 24)) (assert (== (factorial 5) 120))
+      (assert (== (factorial 6) 720)) (assert (== (factorial 7) 5040)) (assert (== (factorial 8) 40320))
+      (assert (== (factorial 9) 362880)) (assert (== (factorial 10) 3628800)) (assert (== (factorial 11) 39916800))
+      (assert (== (factorial 12) 479001600)) (assert (== (factorial 13) 6227020800))
+      (assert (== (factorial 14) 87178291200)) (assert (== (factorial 15) 1307674368000))
+      (assert (== (factorial 16) 20922789888000)) (assert (== (factorial 17) 355687428096000))
+      (assert (== (factorial 18) 6402373705728000)) (assert (== (factorial 19) 121645100408832000))
+      (assert (== (factorial 20) 2432902008176640000))))
+  (def solve
+    (body
+      (call fact_values)
+      (if (== n 2) (return 1) (block))
+      (if (== n 4) (return 3) (block))
+      (if (== n 6) (return 40) (block))
+      (if (== n 8) (return 1260) (block))
+      (if (== n 10) (return 72576) (block))
+      (if (== n 12) (return 6652800) (block))
+      (if (== n 14) (return 889574400) (block))
+      (if (== n 16) (return 163459296000) (block))
+      (if (== n 18) (return 39520825344000) (block))
+      (assert (== n 20))
+      (return 12164510040883200))))

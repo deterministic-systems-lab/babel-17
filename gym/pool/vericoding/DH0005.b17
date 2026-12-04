@@ -1,0 +1,35 @@
+(module insert_delimiter
+  (header
+    (purpose "Insert a delimiter between every two consecutive elements of a sequence of integers.")
+    (invariants "A sequence of at most one element is returned as it is. Otherwise, for n elements, the result has 2n - 1 elements: its position 2i holds the input's element i, and its position 2i + 1 holds the delimiter.")
+    (failures "None. The precondition keeps the result's length, 2n - 1, within i64. Allocation failure aborts."))
+  (ghost-fn valid_output ((numbers (seq int)) (delimiter int) (result (seq int))) bool
+    (body
+      (if (<= (len numbers) 1)
+        (== result numbers)
+        (and (== (len result) (- (* 2 (len numbers)) 1))
+          (and (forall ((i int)) (=> (and (<= 0 i) (< i (len numbers))) (== (idx result (* 2 i)) (idx numbers i))))
+               (forall ((i int)) (=> (and (<= 0 i) (< i (- (len numbers) 1))) (== (idx result (+ (* 2 i) 1)) delimiter))))))))
+  (spec insert_delimiter
+    (params (numbers (ref (slice i64))) (delimiter i64))
+    (returns (result (vec i64)))
+    (requires (in_i64 (- (* 2 (len numbers)) 1)))
+    (ensures (valid_output numbers delimiter result))
+    (effects alloc))
+  (def insert_delimiter
+    (body
+      (let n i64 (len numbers))
+      (if (== n 0) (return (vec-new)) (block))
+      (let-mut r (vec i64) (vec-new))
+      (push r (idx numbers 0))
+      (let-mut i i64 1)
+      (while (< i n)
+        (invariant (and (<= 1 i) (<= i n)))
+        (invariant (== (len r) (- (* 2 i) 1)))
+        (invariant (forall ((j int)) (=> (and (<= 0 j) (< j i)) (== (idx r (* 2 j)) (idx numbers j)))))
+        (invariant (forall ((j int)) (=> (and (<= 0 j) (< j (- i 1))) (== (idx r (+ (* 2 j) 1)) delimiter))))
+        (decreases (- n i))
+        (push r delimiter)
+        (push r (idx numbers i))
+        (set i (+ i 1)))
+      (return r))))

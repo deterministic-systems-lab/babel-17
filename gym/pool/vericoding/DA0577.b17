@@ -1,0 +1,61 @@
+(module solve
+  (header
+    (purpose "Given n objects with sizes a[0..n), m boxes of capacity k, and the greedy packing that takes the objects from left to right, putting each in the current box if it fits and otherwise in a new empty box, return the largest number of objects that can be packed after removing some of the leftmost objects.")
+    (invariants "The result is between 0 and n, and equals greedy_pack_from_end(a, m, k): the number of objects packed when the objects are taken from the right end, each put in the current box if it fits and otherwise in a new box, stopping at the first object that fits in neither once the m boxes are used.")
+    (failures "None. The precondition requires m and k to be at least 1, n to be the length of a, and every size to be from 1 to k."))
+  (ghost-fn greedy_pack_from_end_helper ((a (seq int)) (pos int) (boxes_left int) (capacity int) (current_box_space int)) int
+    (requires (>= capacity 1))
+    (requires (forall ((i int)) (=> (and (<= 0 i) (< i (len a))) (and (<= 1 (idx a i)) (<= (idx a i) capacity)))))
+    (requires (>= boxes_left 1))
+    (requires (and (<= 0 current_box_space) (<= current_box_space capacity)))
+    (decreases (+ pos 1))
+    (body
+      (if (< pos 0) 0
+        (if (>= pos (len a)) 0
+          (if (> (idx a pos) capacity) 0
+            (if (<= (idx a pos) current_box_space)
+              (+ 1 (greedy_pack_from_end_helper a (- pos 1) boxes_left capacity (- current_box_space (idx a pos))))
+              (if (> boxes_left 1)
+                (+ 1 (greedy_pack_from_end_helper a (- pos 1) (- boxes_left 1) capacity (- capacity (idx a pos))))
+                0)))))))
+  (ghost-fn greedy_pack_from_end ((a (seq int)) (boxes int) (capacity int)) int
+    (requires (>= boxes 1))
+    (requires (>= capacity 1))
+    (requires (forall ((i int)) (=> (and (<= 0 i) (< i (len a))) (and (<= 1 (idx a i)) (<= (idx a i) capacity)))))
+    (body (greedy_pack_from_end_helper a (- (len a) 1) boxes capacity capacity)))
+  (spec solve
+    (params (m i64) (k i64) (a (ref (slice i64))) (n i64))
+    (returns (result i64))
+    (requires
+      (>= m 1)
+      (>= k 1)
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len a))) (and (<= 1 (idx a i)) (<= (idx a i) k))))
+      (== (len a) n)
+      (>= n 0))
+    (ensures
+      (<= 0 result)
+      (<= result n)
+      (== result (greedy_pack_from_end a m k)))
+    (effects))
+  (def solve
+    (body
+      (let-mut pos i64 (- n 1))
+      (let-mut boxes i64 m)
+      (let-mut space i64 k)
+      (let-mut count i64 0)
+      (while (>= pos 0)
+        (invariant (and (<= -1 pos) (< pos n)))
+        (invariant (>= boxes 1))
+        (invariant (and (<= 0 space) (<= space k)))
+        (invariant (== count (- (- n 1) pos)))
+        (invariant (== (+ count (greedy_pack_from_end_helper a pos boxes k space)) (greedy_pack_from_end a m k)))
+        (decreases (+ pos 1))
+        (let x i64 (idx a pos))
+        (if (<= x space)
+          (set space (- space x))
+          (if (> boxes 1)
+            (block (set boxes (- boxes 1)) (set space (- k x)))
+            (return count)))
+        (set count (+ count 1))
+        (set pos (- pos 1)))
+      (return count))))

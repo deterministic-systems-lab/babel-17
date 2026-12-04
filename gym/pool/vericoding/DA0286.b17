@@ -1,0 +1,106 @@
+(module solve
+  (header
+    (purpose "Given the heights of n holds in strictly increasing order, remove exactly one hold other than the first and the last so that the track's difficulty, the greatest difference between consecutive heights, is as small as possible, and return that difficulty.")
+    (invariants "The result is non-negative. It equals max_diff of the heights with some hold k removed, for 1 <= k < n - 1, and is at most max_diff of the heights with any such hold removed. max_diff(s) is the greatest of 0 and s[i] - s[i - 1] for 1 <= i < |s|.")
+    (failures "None. The precondition requires at least 3 holds, strictly increasing, with each difference between heights two apart fitting in i64."))
+  (ghost-fn max_diff_helper ((s (seq int)) (index int) (current_max int)) int
+    (requires (<= 1 index))
+    (requires (<= index (len s)))
+    (requires (>= current_max 0))
+    (decreases (- (len s) index))
+    (body
+      (if (>= index (len s))
+        current_max
+        (max_diff_helper s (+ index 1)
+          (if (> (- (idx s index) (idx s (- index 1))) current_max) (- (idx s index) (idx s (- index 1))) current_max)))))
+  (ghost-fn max_diff ((s (seq int))) int
+    (requires (>= (len s) 2))
+    (body
+      (if (<= (len s) 1)
+        0
+        (max_diff_helper s 2 (if (>= (- (idx s 1) (idx s 0)) 0) (- (idx s 1) (idx s 0)) 0)))))
+  (spec solve
+    (params (holds (ref (slice i64))))
+    (returns (result i64))
+    (requires
+      (>= (len holds) 3)
+      (forall ((i int)) (=> (and (<= 0 i) (< i (- (len holds) 1))) (< (idx holds i) (idx holds (+ i 1)))))
+      (forall ((i int)) (=> (and (<= 0 i) (< i (- (len holds) 2))) (in_i64 (- (idx holds (+ i 2)) (idx holds i))))))
+    (ensures
+      (>= result 0)
+      (exists ((k int)) (and (and (<= 1 k) (< k (- (len holds) 1)))
+        (== result (max_diff (concat (take holds k) (drop holds (+ k 1)))))))
+      (forall ((k int)) (=> (and (<= 1 k) (< k (- (len holds) 1)))
+        (<= result (max_diff (concat (take holds k) (drop holds (+ k 1))))))))
+    (effects))
+  (lemma at (params (h (seq int)) (k int) (j int))
+    (requires (<= 1 k) (< k (- (len h) 1)) (<= 0 j) (< j (- (len h) 1)))
+    (ensures
+      (== (len (concat (take h k) (drop h (+ k 1)))) (- (len h) 1))
+      (== (idx (concat (take h k) (drop h (+ k 1))) j) (if (< j k) (idx h j) (idx h (+ j 1)))))
+    (body))
+  (lemma step_fits (params (h (seq int)) (k int) (i int))
+    (requires
+      (forall ((x int)) (=> (and (<= 0 x) (< x (- (len h) 1))) (< (idx h x) (idx h (+ x 1)))))
+      (forall ((x int)) (=> (and (<= 0 x) (< x (- (len h) 2))) (in_i64 (- (idx h (+ x 2)) (idx h x)))))
+      (<= 1 k) (< k (- (len h) 1)) (<= 1 i) (< i (- (len h) 1)))
+    (ensures
+      (> (- (if (< i k) (idx h i) (idx h (+ i 1))) (if (< (- i 1) k) (idx h (- i 1)) (idx h i))) 0)
+      (in_i64 (- (if (< i k) (idx h i) (idx h (+ i 1))) (if (< (- i 1) k) (idx h (- i 1)) (idx h i)))))
+    (body
+      (assert (< (idx h (- i 1)) (idx h i)))
+      (assert (< (idx h i) (idx h (+ i 1))))
+      (assert (in_i64 (- (idx h (+ (- i 1) 2)) (idx h (- i 1)))))))
+  (spec diff_without
+    (params (holds (ref (slice i64))) (k i64))
+    (returns (d i64))
+    (requires
+      (>= (len holds) 3)
+      (forall ((i int)) (=> (and (<= 0 i) (< i (- (len holds) 1))) (< (idx holds i) (idx holds (+ i 1)))))
+      (forall ((i int)) (=> (and (<= 0 i) (< i (- (len holds) 2))) (in_i64 (- (idx holds (+ i 2)) (idx holds i)))))
+      (and (<= 1 k) (< k (- (len holds) 1))))
+    (ensures (== d (max_diff (concat (take holds k) (drop holds (+ k 1))))) (>= d 0))
+    (effects))
+  (def diff_without
+    (body
+      (let n i64 (len holds))
+      (ghost-let s (seq int) (concat (take holds k) (drop holds (+ k 1))))
+      (forall ((j int)) (call at holds k j))
+      (let a0 i64 (idx holds 0))
+      (let a1 i64 (if (< 1 k) (idx holds 1) (idx holds 2)))
+      (let-mut cur i64 (- a1 a0))
+      (let-mut i i64 2)
+      (while (< i (- n 1))
+        (invariant (and (<= 2 i) (<= i (- n 1))))
+        (invariant (>= cur 0))
+        (invariant (== (max_diff_helper s i cur) (max_diff s)))
+        (decreases (- (- n 1) i))
+        (let a i64 (if (< i k) (idx holds i) (idx holds (+ i 1))))
+        (let b i64 (if (< (- i 1) k) (idx holds (- i 1)) (idx holds i)))
+        (call step_fits holds k i)
+        (assert (== a (idx s i)))
+        (assert (== b (idx s (- i 1))))
+        (let dd i64 (- a b))
+        (assert (== (max_diff_helper s i cur) (max_diff_helper s (+ i 1) (if (> dd cur) dd cur))))
+        (if (> dd cur) (set cur dd) (block))
+        (set i (+ i 1)))
+      (return cur)))
+  (def solve
+    (body
+      (let n i64 (len holds))
+      (let-mut best i64 0)
+      (let ((d1 i64)) (call diff_without holds 1))
+      (set best d1)
+      (ghost-let-mut bk int 1)
+      (let-mut k i64 2)
+      (while (< k (- n 1))
+        (invariant (and (<= 2 k) (<= k (- n 1))))
+        (invariant (and (<= 1 bk) (< bk (- n 1))))
+        (invariant (>= best 0))
+        (invariant (== best (max_diff (concat (take holds bk) (drop holds (+ bk 1))))))
+        (invariant (forall ((j int)) (=> (and (<= 1 j) (< j k)) (<= best (max_diff (concat (take holds j) (drop holds (+ j 1))))))))
+        (decreases (- (- n 1) k))
+        (let ((d i64)) (call diff_without holds k))
+        (if (< d best) (block (set best d) (ghost-set bk k)) (block))
+        (set k (+ k 1)))
+      (return best))))

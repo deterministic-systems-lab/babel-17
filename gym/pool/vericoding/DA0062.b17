@@ -1,0 +1,102 @@
+(module solve
+  (header
+    (purpose "Given n candies, find the least k such that Vasya eats at least half of them, when each day Vasya eats k candies in the morning, or all that remain if fewer, and Petya eats a tenth of what then remains in the evening, rounded down, until none remain.")
+    (invariants "The result is from 1 to n. With k equal to it, Vasya eats vasya_eats_with_strategy(n, k) candies, and twice that is at least n; unless the result is 1, with k one less twice what he eats is less than n.")
+    (failures "None."))
+  (ghost-fn vasya_eats_with_strategy ((n int) (k int)) int
+    (requires (>= n 0))
+    (requires (>= k 1))
+    (decreases n)
+    (body
+      (if (<= n 0)
+        0
+        (+ (if (< n k) n k)
+           (vasya_eats_with_strategy (- (- n (if (< n k) n k)) (/ (- n (if (< n k) n k)) 10)) k)))))
+  (ghost-fn is_minimal_solution ((n int) (k int)) bool
+    (requires (>= n 1))
+    (requires (>= k 1))
+    (body (and (>= (* (vasya_eats_with_strategy n k) 2) n)
+               (or (== k 1) (< (* (vasya_eats_with_strategy n (- k 1)) 2) n)))))
+  (spec solve
+    (params (n i64))
+    (returns (result i64))
+    (requires (>= n 1))
+    (ensures
+      (<= 1 result)
+      (<= result n)
+      (is_minimal_solution n result))
+    (effects))
+  (spec eats
+    (params (n i64) (k i64))
+    (returns (e i64))
+    (requires (>= n 1) (>= k 1))
+    (ensures (== e (vasya_eats_with_strategy n k)) (and (<= 0 e) (<= e n)))
+    (effects))
+  (lemma unfold_small (params (n int) (k int))
+    (requires (> n 0) (< n k))
+    (ensures (== (vasya_eats_with_strategy n k) n))
+    (body (assert (== (vasya_eats_with_strategy 0 k) 0))))
+  (lemma unfold_big (params (n int) (k int))
+    (requires (>= k 1) (>= n k))
+    (ensures (== (vasya_eats_with_strategy n k) (+ k (vasya_eats_with_strategy (- (- n k) (/ (- n k) 10)) k))))
+    (body))
+  (def eats
+    (body
+      (let-mut e i64 0)
+      (let-mut r i64 n)
+      (while (> r 0)
+        (invariant (and (>= r 0) (>= e 0)))
+        (invariant (<= (+ e r) n))
+        (invariant (== (+ e (vasya_eats_with_strategy r k)) (vasya_eats_with_strategy n k)))
+        (decreases r)
+        (if (< r k)
+          (block
+            (call unfold_small r k)
+            (set e (+ e r))
+            (set r 0))
+          (block
+            (call unfold_big r k)
+            (let x i64 (- r k))
+            (set e (+ e k))
+            (set r (- x (/ x 10))))))
+      (assert (== (vasya_eats_with_strategy r k) 0))
+      (return e)))
+  (ghost-fn half ((n int) (k int)) bool
+    (requires (>= n 0))
+    (requires (>= k 1))
+    (body (>= (* (vasya_eats_with_strategy n k) 2) n)))
+  (spec at_least_half
+    (params (n i64) (k i64))
+    (returns (b bool))
+    (requires (>= n 1) (>= k 1))
+    (ensures (== b (half n k)))
+    (effects))
+  (def at_least_half
+    (body
+      (let ((e i64)) (call eats n k))
+      (return (>= e (- n e)))))
+  (lemma all_half (params (n int))
+    (requires (>= n 1))
+    (ensures (half n n))
+    (body
+      (assert (== (vasya_eats_with_strategy 0 n) 0))
+      (assert (== (vasya_eats_with_strategy n n) n))))
+  (def solve
+    (body
+      (call all_half n)
+      (let-mut lo i64 1)
+      (let-mut hi i64 n)
+      (while (< lo hi)
+        (invariant (and (<= 1 lo) (<= lo hi)))
+        (invariant (<= hi n))
+        (invariant (half n hi))
+        (invariant (or (== lo 1) (not (half n (- lo 1)))))
+        (decreases (- hi lo))
+        (let mid i64 (+ lo (/ (- hi lo) 2)))
+        (let ((b bool)) (call at_least_half n mid))
+        (if b
+          (set hi mid)
+          (set lo (+ mid 1))))
+      (assert (half n lo))
+      (assert (or (== lo 1) (not (half n (- lo 1)))))
+      (return lo))))

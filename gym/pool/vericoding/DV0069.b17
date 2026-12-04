@@ -1,0 +1,41 @@
+(module semi_ordered_permutation
+  (header
+    (purpose "Given an array nums, return the least number of swaps of adjacent elements that make it semi-ordered, its first element 1 and its last element n, when nums is a permutation of 1 to n.")
+    (invariants "The result is non-negative. When nums is a permutation of 1 to n, with n its length and at least 1, the 1 at index i and the n at index j, the result is i + (n - 1 - j), less 1 when i > j, since moving the 1 to the front and the n to the end then share one swap.")
+    (failures "None. The precondition bounds n by 2^62, so that every answer, at most 2n - 2, fits in i64."))
+  (ghost-fn is_permutation ((s (seq int))) bool
+    (body (and (and (>= (len s) 1)
+                    (forall ((i int)) (=> (and (<= 0 i) (< i (len s))) (and (<= 1 (idx s i)) (<= (idx s i) (len s))))))
+               (forall ((i int) (j int)) (=> (and (and (<= 0 i) (< i j)) (< j (len s))) (!= (idx s i) (idx s j)))))))
+  (spec semi_ordered_permutation
+    (params (nums (ref (slice i64))))
+    (returns (result i64))
+    (requires (<= (len nums) 4611686018427387904))
+    (ensures
+      (>= result 0)
+      (=> (is_permutation nums)
+          (forall ((i int) (j int))
+            (=> (and (and (and (<= 0 i) (< i (len nums))) (and (<= 0 j) (< j (len nums))))
+                     (and (== (idx nums i) 1) (== (idx nums j) (len nums))))
+                (== result (- (+ i (- (- (len nums) 1) j)) (if (> i j) 1 0)))))))
+    (effects))
+  (def semi_ordered_permutation
+    (body
+      (let n i64 (len nums))
+      (let-mut p1 i64 -1)
+      (let-mut pn i64 -1)
+      (let-mut i i64 0)
+      (while (< i n)
+        (invariant (and (<= 0 i) (<= i n)))
+        (invariant (and (<= -1 p1) (< p1 i)))
+        (invariant (and (<= -1 pn) (< pn i)))
+        (invariant (=> (>= p1 0) (== (idx nums p1) 1)))
+        (invariant (=> (>= pn 0) (== (idx nums pn) n)))
+        (invariant (=> (< p1 0) (forall ((t int)) (=> (and (<= 0 t) (< t i)) (!= (idx nums t) 1)))))
+        (invariant (=> (< pn 0) (forall ((t int)) (=> (and (<= 0 t) (< t i)) (!= (idx nums t) n)))))
+        (decreases (- n i))
+        (if (== (idx nums i) 1) (set p1 i) (block))
+        (if (== (idx nums i) n) (set pn i) (block))
+        (set i (+ i 1)))
+      (if (or (< p1 0) (< pn 0)) (return 0) (block))
+      (if (> p1 pn) (return (- (+ p1 (- (- n 1) pn)) 1)) (return (+ p1 (- (- n 1) pn)))))))

@@ -50,6 +50,11 @@ ALLOWED = {
     "b17-1/longest_palindrome_substring": {"(> n best_len) -> (>= n best_len) at 2.5.8.9.1.2": "the last longest palindrome, not the first"},
     "pool/vericoding/DS0004": {"(< (idx a (idx r j)) (idx a (idx r m))) -> (<= (idx a (idx r j)) (idx a (idx r m))) at 2.4.11.8.1":
                                "tied elements' indices in the other order, as an argsort that isn't stable may give"},
+    "pool/vericoding/DA0366": {"(< acc best_total) -> (<= acc best_total) at 2.8.13.1.2": "the last best starting task, not the first"},
+    "pool/vericoding/DA0647": {"(> (* m bt) (* bs tw)) -> (>= (* m bt) (* bs tw)) at 2.8.12.2.9.1":
+                               "the last mixture of the highest density, not the first"},
+    "pool/vericoding/DV0069": {"0 -> -1 at 2.6.1.2.2": "another answer where nums isn't a permutation, where the spec fixes none",
+                               "0 -> 1 at 2.6.2.1": "another answer where nums isn't a permutation, where the spec fixes none"},
 }
 
 TRIVIAL_MAX = 1024  # check 6's defs, past which it can't be complete (D127)

@@ -1,0 +1,16 @@
+(module solve
+  (header
+    (purpose "Given an integer n >= 1, return the greatest value of M1 + M2 + ... + Mn over the permutations P1, ..., Pn of 1 to n, where Mi is the remainder when i is divided by Pi.")
+    (invariants "The result equals max_sum(n), which is n(n - 1) / 2.")
+    (failures "None. The precondition bounds n by 3037000500, so that n(n - 1) fits in i64."))
+  (ghost-fn max_sum ((n int)) int
+    (requires (>= n 1))
+    (body (/ (* n (- n 1)) 2)))
+  (spec solve
+    (params (n i64))
+    (returns (result i64))
+    (requires (>= n 1) (<= n 3037000500))
+    (ensures (== result (max_sum n)))
+    (effects))
+  (def solve
+    (body (return (/ (* n (- n 1)) 2)))))

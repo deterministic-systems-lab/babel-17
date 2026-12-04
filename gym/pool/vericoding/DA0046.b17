@@ -1,0 +1,23 @@
+(module minimum_moves
+  (header
+    (purpose "Given n manholes in a line, from 2 to 5000, each covered by one stone with one coin under it, and Nastya starting at manhole k from 1 to n, find the fewest moves that collect all n coins, where a move throws a stone, steps to an adjacent manhole or collects a coin.")
+    (invariants "The result is positive and equals optimal_moves(n, k): 3n when k is 1 or n, and 3n + min(k - 1, n - k) otherwise.")
+    (failures "None."))
+  (ghost-fn min ((a int) (b int)) int
+    (body (if (<= a b) a b)))
+  (ghost-fn optimal_moves ((n int) (k int)) int
+    (requires (and (and (<= 2 n) (<= n 5000)) (and (<= 1 k) (<= k n))))
+    (body (if (or (== k 1) (== k n)) (* 3 n) (+ (* 3 n) (min (- k 1) (- n k))))))
+  (spec minimum_moves
+    (params (n i64) (k i64))
+    (returns (result i64))
+    (requires (<= 2 n) (<= n 5000) (<= 1 k) (<= k n))
+    (ensures
+      (== result (optimal_moves n k))
+      (> result 0))
+    (effects))
+  (def minimum_moves
+    (body
+      (if (<= (- k 1) (- n k))
+        (return (+ (* 3 n) (- k 1)))
+        (return (+ (* 3 n) (- n k)))))))
