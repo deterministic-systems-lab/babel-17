@@ -1,0 +1,28 @@
+(module solve
+  (header
+    (purpose "Given one wall socket and power strips of a sockets each, where plugging a strip into an empty socket turns that one socket into a empty sockets, return the least number of strips that gives at least b empty sockets.")
+    (invariants "The result is non-negative, result strips give 1 + result * (a - 1) >= b empty sockets, and either the result is 0 or result - 1 strips give 1 + (result - 1) * (a - 1) < b.")
+    (failures "None."))
+  (ghost-fn valid_input ((a int) (b int)) bool
+    (body (and (> a 1) (>= b 0))))
+  (ghost-fn sockets_after_strips ((strips int) (a int)) int
+    (requires (and (> a 1) (>= strips 0)))
+    (body (+ 1 (* strips (- a 1)))))
+  (ghost-fn correct_result ((a int) (b int) (result int)) bool
+    (requires (valid_input a b))
+    (body
+      (and (and (>= result 0) (>= (sockets_after_strips result a) b))
+           (or (== result 0) (< (sockets_after_strips (- result 1) a) b)))))
+  (spec solve
+    (params (a i64) (b i64))
+    (returns (result i64))
+    (requires (> a 1) (>= b 0))
+    (ensures (correct_result a b result))
+    (effects))
+  (def solve
+    (body
+      (if (<= b 1) (return 0) (block))
+      (let q i64 (/ (- b 1) (- a 1)))
+      (let r i64 (% (- b 1) (- a 1)))
+      (assert (== (- b 1) (+ (* q (- a 1)) r)))
+      (if (== r 0) (return q) (return (+ q 1))))))

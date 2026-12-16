@@ -1,0 +1,47 @@
+(module solve
+  (header
+    (purpose "Given the n interesting minutes of a 90-minute game, strictly increasing and each from 1 to 90, return how many minutes are watched, when every other minute is boring and the TV is turned off as soon as 15 consecutive boring minutes have passed.")
+    (invariants "The result is from 1 to 90 and equals min(90, find_cutoff(a, 0, 15)). find_cutoff(a, i, c) is c when i is past the last minute or a[i] > c, and otherwise find_cutoff(a, i + 1, a[i] + 15).")
+    (failures "None. The precondition has a of length n, n from 1 to 90, and a strictly increasing with each element from 1 to 90."))
+  (ghost-fn valid_input ((n int) (a (seq int))) bool
+    (body
+      (and (and (and (>= n 1) (<= n 90)) (== (len a) n))
+           (and (forall ((i int)) (=> (and (<= 0 i) (< i n)) (and (<= 1 (idx a i)) (<= (idx a i) 90))))
+                (forall ((i int)) (=> (and (<= 0 i) (< i (- n 1))) (< (idx a i) (idx a (+ i 1)))))))))
+  (ghost-fn find_cutoff ((a (seq int)) (index int) (cutoff int)) int
+    (requires (and (<= 0 index) (<= index (len a))))
+    (decreases (- (len a) index))
+    (body
+      (if (>= index (len a))
+        cutoff
+        (if (> (idx a index) cutoff) cutoff (find_cutoff a (+ index 1) (+ (idx a index) 15))))))
+  (ghost-fn min ((x int) (y int)) int
+    (body (if (<= x y) x y)))
+  (ghost-fn valid_output ((result int) (n int) (a (seq int))) bool
+    (body
+      (=> (valid_input n a)
+          (and (and (<= 1 result) (<= result 90)) (== result (min 90 (find_cutoff a 0 15)))))))
+  (spec solve
+    (params (a (ref (slice i64))) (n i64))
+    (returns (result i64))
+    (requires
+      (== (len a) n)
+      (>= n 1)
+      (<= n 90)
+      (forall ((i int)) (=> (and (<= 0 i) (< i n)) (and (<= 1 (idx a i)) (<= (idx a i) 90))))
+      (forall ((i int)) (=> (and (<= 0 i) (< i (- n 1))) (< (idx a i) (idx a (+ i 1))))))
+    (ensures (valid_output result n a))
+    (effects))
+  (def solve
+    (body
+      (let-mut i i64 0)
+      (let-mut cutoff i64 15)
+      (while (and (< i n) (<= (idx a i) cutoff))
+        (invariant (and (<= 0 i) (<= i n)))
+        (invariant (and (<= 15 cutoff) (<= cutoff 105)))
+        (invariant (== (find_cutoff a i cutoff) (find_cutoff a 0 15)))
+        (decreases (- n i))
+        (set cutoff (+ (idx a i) 15))
+        (set i (+ i 1)))
+      (assert (== (find_cutoff a i cutoff) cutoff))
+      (if (< cutoff 90) (return cutoff) (return 90)))))

@@ -1,0 +1,55 @@
+(module solve
+  (header
+    (purpose "Given n people in a row, where the person at position i, counting from 0, has a weapon of reach a[i] >= 0, return how many survive when all attack at once and the person at position i kills each person at a position j with i - a[i] <= j < i.")
+    (invariants "The result is from 0 to n and equals count_survivors(n, a): scanning from the last position down, the person at position i survives when i is less than every i' - a[i'] for the positions i' > i.")
+    (failures "None. The precondition has n >= 1 people, a of length n and every reach non-negative."))
+  (ghost-fn valid_input ((n int) (a (seq int))) bool
+    (body (and (and (>= n 1) (== (len a) n)) (forall ((i int)) (=> (and (<= 0 i) (< i n)) (>= (idx a i) 0))))))
+  (ghost-fn count_survivors_from ((n int) (a (seq int)) (start int) (left int)) int
+    (requires (valid_input n a))
+    (requires (and (<= 0 start) (<= start n)))
+    (requires (<= left n))
+    (decreases (- n start))
+    (body
+      (if (>= start n)
+        0
+        (+ (if (< (- (- n 1) start) left) 1 0)
+           (count_survivors_from n a (+ start 1)
+             (if (< (- (- (- n 1) start) (idx a (- (- n 1) start))) left)
+               (- (- (- n 1) start) (idx a (- (- n 1) start)))
+               left))))))
+  (ghost-fn count_survivors ((n int) (a (seq int))) int
+    (requires (valid_input n a))
+    (body (count_survivors_from n a 0 n)))
+  (spec solve
+    (params (a (ref (slice i64))) (n i64))
+    (returns (result i64))
+    (requires
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len a))) (>= (idx a i) 0)))
+      (== (len a) n)
+      (>= n 1))
+    (ensures
+      (>= result 0)
+      (<= result n)
+      (== result (count_survivors n a)))
+    (effects))
+  (def solve
+    (body
+      (let-mut left i64 n)
+      (let-mut count i64 0)
+      (let-mut k i64 0)
+      (while (< k n)
+        (invariant (and (<= 0 k) (<= k n)))
+        (invariant (<= left n))
+        (invariant (and (<= 0 count) (<= count k)))
+        (invariant (== (+ count (count_survivors_from n a k left)) (count_survivors n a)))
+        (decreases (- n k))
+        (let i i64 (- (- n 1) k))
+        (let nl i64 (if (< (- i (idx a i)) left) (- i (idx a i)) left))
+        (assert (== (count_survivors_from n a k left)
+                    (+ (if (< i left) 1 0) (count_survivors_from n a (+ k 1) nl))))
+        (if (< i left) (set count (+ count 1)) (block))
+        (set left nl)
+        (set k (+ k 1)))
+      (assert (== (count_survivors_from n a n left) 0))
+      (return count))))

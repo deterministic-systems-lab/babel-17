@@ -1,0 +1,55 @@
+(module solve
+  (header
+    (purpose "Given the positions a, b and c of three ropewalkers on a line, and a distance d, return the least number of seconds after which every two of them are at least d apart, when each second exactly one of them moves one unit left or right.")
+    (invariants "With p1 <= p2 <= p3 the three positions in order, the result is the shortfall of the gap p2 - p1 below d, or 0 if there is none, plus the shortfall of the gap p3 - p2 below d, or 0 if there is none. It is non-negative.")
+    (failures "None. The precondition keeps a, b, c and d from 1 to 1000000000."))
+  (ghost-fn pos1 ((a int) (b int) (c int)) int
+    (body (if (and (<= a b) (<= a c)) a (if (and (<= b a) (<= b c)) b c))))
+  (ghost-fn pos2 ((a int) (b int) (c int)) int
+    (body
+      (if (and (<= a b) (<= a c))
+        (if (<= b c) b c)
+        (if (and (<= b a) (<= b c))
+          (if (<= a c) a c)
+          (if (<= a b) a b)))))
+  (ghost-fn pos3 ((a int) (b int) (c int)) int
+    (body
+      (if (and (<= a b) (<= a c))
+        (if (<= b c) c b)
+        (if (and (<= b a) (<= b c))
+          (if (<= a c) c a)
+          (if (<= a b) b a)))))
+  (spec solve
+    (params (a i64) (b i64) (c i64) (d i64))
+    (returns (result i64))
+    (requires
+      (and (<= 1 a) (<= a 1000000000))
+      (and (<= 1 b) (<= b 1000000000))
+      (and (<= 1 c) (<= c 1000000000))
+      (and (<= 1 d) (<= d 1000000000)))
+    (ensures
+      (>= result 0)
+      (== result
+          (+ (if (> d (- (pos2 a b c) (pos1 a b c))) (- d (- (pos2 a b c) (pos1 a b c))) 0)
+             (if (> d (- (pos3 a b c) (pos2 a b c))) (- d (- (pos3 a b c) (pos2 a b c))) 0))))
+    (effects))
+  (def solve
+    (body
+      (let lo i64 (if (and (<= a b) (<= a c)) a (if (and (<= b a) (<= b c)) b c)))
+      (let mid i64
+        (if (and (<= a b) (<= a c))
+          (if (<= b c) b c)
+          (if (and (<= b a) (<= b c))
+            (if (<= a c) a c)
+            (if (<= a b) a b))))
+      (let hi i64
+        (if (and (<= a b) (<= a c))
+          (if (<= b c) c b)
+          (if (and (<= b a) (<= b c))
+            (if (<= a c) c a)
+            (if (<= a b) b a))))
+      (let g1 i64 (- mid lo))
+      (let g2 i64 (- hi mid))
+      (let e1 i64 (if (> d g1) (- d g1) 0))
+      (let e2 i64 (if (> d g2) (- d g2) 0))
+      (return (+ e1 e2)))))

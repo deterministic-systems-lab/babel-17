@@ -1,0 +1,65 @@
+(module solve
+  (header
+    (purpose "Sasha has x chizhiks and Masha has y, and a coconut costs z chizhiks. Each buys as many coconuts as their own chizhiks pay for, after one may first give the other some chizhiks. Return the most coconuts they can buy together, and the fewest chizhiks that must be given to buy that many.")
+    (invariants "coconuts is (x + y) / z, from x / z + y / z to x / z + y / z + 1. exchange is 0 when x mod z + y mod z < z, and otherwise z minus the larger of x mod z and y mod z; it is from 0 to z - 1.")
+    (failures "None. The precondition keeps x + y in i64."))
+  (ghost-fn max_coconuts ((x int) (y int) (z int)) int
+    (requires (>= x 0))
+    (requires (>= y 0))
+    (requires (> z 0))
+    (body (/ (+ x y) z)))
+  (ghost-fn min_exchange ((x int) (y int) (z int)) int
+    (requires (>= x 0))
+    (requires (>= y 0))
+    (requires (> z 0))
+    (body
+      (if (< (+ (% x z) (% y z)) z)
+        0
+        (- z (if (> (% x z) (% y z)) (% x z) (% y z))))))
+  (spec solve
+    (params (x i64) (y i64) (z i64))
+    (returns (coconuts i64) (exchange i64))
+    (requires (>= x 0) (>= y 0) (> z 0) (in_i64 (+ x y)))
+    (ensures
+      (== coconuts (max_coconuts x y z))
+      (== exchange (min_exchange x y z))
+      (>= coconuts (+ (/ x z) (/ y z)))
+      (<= coconuts (+ (+ (/ x z) (/ y z)) 1))
+      (>= exchange 0)
+      (< exchange z))
+    (effects))
+  (lemma div_unique (params (a int) (z int) (q int) (r int))
+    (requires (> z 0) (>= a 0) (<= 0 r) (< r z) (== a (+ (* z q) r)))
+    (ensures (== (/ a z) q))
+    (body
+      (ghost-let d int (- q (/ a z)))
+      (assert (== a (+ (* z (/ a z)) (% a z))))
+      (assert (and (<= 0 (% a z)) (< (% a z) z)))
+      (assert (== (* z d) (- (% a z) r)))
+      (if (>= d 1) (assert (>= (* z d) z)) (block))
+      (if (<= d -1) (assert (<= (* z d) (neg z))) (block))
+      (assert (== d 0))))
+  (lemma div_mod_sum (params (x int) (y int) (z int))
+    (requires (>= x 0) (>= y 0) (> z 0))
+    (ensures (== (/ (+ x y) z) (+ (+ (/ x z) (/ y z)) (if (>= (+ (% x z) (% y z)) z) 1 0))))
+    (body
+      (assert (== x (+ (* z (/ x z)) (% x z))))
+      (assert (== y (+ (* z (/ y z)) (% y z))))
+      (assert (and (<= 0 (% x z)) (< (% x z) z)))
+      (assert (and (<= 0 (% y z)) (< (% y z) z)))
+      (if (< (+ (% x z) (% y z)) z)
+        (block
+          (assert (== (+ x y) (+ (* z (+ (/ x z) (/ y z))) (+ (% x z) (% y z)))))
+          (call div_unique (+ x y) z (+ (/ x z) (/ y z)) (+ (% x z) (% y z))))
+        (block
+          (assert (== (+ x y) (+ (* z (+ (+ (/ x z) (/ y z)) 1)) (- (+ (% x z) (% y z)) z))))
+          (call div_unique (+ x y) z (+ (+ (/ x z) (/ y z)) 1) (- (+ (% x z) (% y z)) z))))))
+  (def solve
+    (body
+      (call div_mod_sum x y z)
+      (let rx i64 (% x z))
+      (let ry i64 (% y z))
+      (let c i64 (/ (+ x y) z))
+      (if (< rx (- z ry))
+        (return c 0)
+        (if (> rx ry) (return c (- z rx)) (return c (- z ry)))))))

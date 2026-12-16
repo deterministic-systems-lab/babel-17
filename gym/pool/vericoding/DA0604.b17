@@ -1,0 +1,29 @@
+(module solve
+  (header
+    (purpose "Given an integer sequence a of length n, at least 1, start from an empty sequence b and, for each i from 0 to n - 1 in turn, append a[i] to the end of b and then reverse all of b. Return b after the n operations.")
+    (invariants "The result has n elements and equals compute_result(a). With o the elements of a at even positions and e those at odd positions, each in order, that is the reverse of e followed by o when n is even, and the reverse of o followed by e when n is odd.")
+    (failures "None. Allocation failure aborts."))
+  (ghost-fn reverse_seq ((s (seq int))) (seq int)
+    (body (seq-build (len s) (fn (i) (idx s (- (- (len s) 1) i))))))
+  (ghost-fn compute_result ((a (seq int))) (seq int)
+    (requires (>= (len a) 1))
+    (body
+      (if (== (% (len a) 2) 0)
+        (concat (reverse_seq (seq-build (/ (len a) 2) (fn (i) (idx a (+ (* 2 i) 1)))))
+                (seq-build (/ (len a) 2) (fn (i) (idx a (* 2 i)))))
+        (concat (reverse_seq (seq-build (/ (+ (len a) 1) 2) (fn (i) (idx a (* 2 i)))))
+                (seq-build (/ (len a) 2) (fn (i) (idx a (+ (* 2 i) 1))))))))
+  (spec solve
+    (params (a (ref (slice i64))) (n i64))
+    (returns (result (vec i64)))
+    (requires (>= n 1) (== (len a) n))
+    (ensures
+      (== (len result) n)
+      (== result (compute_result a)))
+    (effects alloc))
+  (def solve
+    (body
+      (let h i64 (- n (/ n 2)))
+      (let p i64 (% n 2))
+      (let r (vec i64) (seq-build n (fn (i) (if (< i h) (idx a (- (- n 1) (* 2 i))) (idx a (+ p (* 2 (- i h))))))))
+      (return r))))

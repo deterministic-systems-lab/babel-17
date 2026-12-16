@@ -1,0 +1,30 @@
+(module solve
+  (header
+    (purpose "Given three stick lengths a, b and c, each from 1 to 100, return the least number of operations, each lengthening one stick by 1, after which the sticks form a triangle of positive area.")
+    (invariants "The result is non-negative and equals min_operations_needed(a, b, c): with mx the greatest of the three lengths and s the sum of the other two, max(0, mx - s + 1). It is 0 exactly when a + b > c, a + c > b and b + c > a.")
+    (failures "None."))
+  (ghost-fn max ((a int) (b int)) int
+    (body (if (>= a b) a b)))
+  (ghost-fn valid_input ((a int) (b int) (c int)) bool
+    (body (and (and (and (<= 1 a) (<= a 100)) (and (<= 1 b) (<= b 100))) (and (<= 1 c) (<= c 100)))))
+  (ghost-fn is_triangle ((a int) (b int) (c int)) bool
+    (body (and (and (> (+ a b) c) (> (+ a c) b)) (> (+ b c) a))))
+  (ghost-fn min_operations_needed ((a int) (b int) (c int)) int
+    (requires (valid_input a b c))
+    (body (max 0 (+ (- (max (max a b) c) (- (+ (+ a b) c) (max (max a b) c))) 1))))
+  (spec solve
+    (params (a i64) (b i64) (c i64))
+    (returns (result i64))
+    (requires (<= 1 a) (<= a 100) (<= 1 b) (<= b 100) (<= 1 c) (<= c 100))
+    (ensures
+      (>= result 0)
+      (== result (min_operations_needed a b c))
+      (== (== result 0) (is_triangle a b c)))
+    (effects))
+  (def solve
+    (body
+      (let mx i64 (if (>= a b) (if (>= a c) a c) (if (>= b c) b c)))
+      (let s i64 (- (+ (+ a b) c) mx))
+      (assert (== mx (max (max a b) c)))
+      (assert (valid_input a b c))
+      (if (< mx s) (return 0) (return (+ (- mx s) 1))))))
