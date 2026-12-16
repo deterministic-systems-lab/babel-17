@@ -53,6 +53,7 @@ ALLOWED = {
     "pool/vericoding/DA0366": {"(< acc best_total) -> (<= acc best_total) at 2.8.13.1.2": "the last best starting task, not the first"},
     "pool/vericoding/DA0647": {"(> (* m bt) (* bs tw)) -> (>= (* m bt) (* bs tw)) at 2.8.12.2.9.1":
                                "the last mixture of the highest density, not the first"},
+    "pool/vericoding/DA0257": {"(> t best_t) -> (>= t best_t) at 2.5.9.1": "the last box type that carries the most hamsters, not the first"},
     "pool/vericoding/DV0069": {"0 -> -1 at 2.6.1.2.2": "another answer where nums isn't a permutation, where the spec fixes none",
                                "0 -> 1 at 2.6.2.1": "another answer where nums isn't a permutation, where the spec fixes none"},
 }

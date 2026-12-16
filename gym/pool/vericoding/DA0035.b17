@@ -1,0 +1,44 @@
+(module solve
+  (header
+    (purpose "Given an n by m grid with n even and m at least 2, return Lara's cell as (row, column) after exactly k moves along her path, for k below n * m: from (1, 1) down the first column to (n, 1), then in a snake through columns 2 to m, right along row n to column m, up one row, left back to column 2, up one row, and so on until she ends at (1, 2).")
+    (invariants "The result has 2 elements, a row from 1 to n and a column from 1 to m. When k < n it is (k + 1, 1). Otherwise, with t = k - n, its row r is n - t / (m - 1), and its column is m - t % (m - 1) when r is odd and 2 + t % (m - 1) when r is even.")
+    (failures "None. Allocation failure aborts."))
+  (ghost-fn valid_input ((n int) (m int) (k int)) bool
+    (body (and (and (and (and (>= n 2) (>= m 2)) (== (% n 2) 0)) (>= k 0)) (< k (* n m)))))
+  (ghost-fn valid_output ((result (seq int)) (n int) (m int)) bool
+    (body
+      (and (and (and (and (== (len result) 2) (>= (idx result 0) 1)) (<= (idx result 0) n)) (>= (idx result 1) 1))
+           (<= (idx result 1) m))))
+  (ghost-fn correct_position ((result (seq int)) (n int) (m int) (k int)) bool
+    (requires (valid_input n m k))
+    (requires (== (len result) 2))
+    (body
+      (if (< k n)
+        (and (== (idx result 0) (+ k 1)) (== (idx result 1) 1))
+        (and (and (== (idx result 0) (- n (/ (- k n) (- m 1))))
+                  (=> (== (% (- n (/ (- k n) (- m 1))) 2) 1) (== (idx result 1) (- m (% (- k n) (- m 1))))))
+             (=> (== (% (- n (/ (- k n) (- m 1))) 2) 0) (== (idx result 1) (+ 2 (% (- k n) (- m 1)))))))))
+  (spec solve
+    (params (n i64) (m i64) (k i64))
+    (returns (result (vec i64)))
+    (requires (>= n 2) (== (% n 2) 0) (>= m 2) (>= k 0) (< k (* n m)))
+    (ensures
+      (valid_output result n m)
+      (correct_position result n m k))
+    (effects alloc))
+  (def solve
+    (body
+      (let-mut result (vec i64) (vec-new))
+      (if (< k n)
+        (block
+          (push result (+ k 1))
+          (push result 1)
+          (return result))
+        (block))
+      (let t i64 (- k n))
+      (let q i64 (/ t (- m 1)))
+      (let c i64 (% t (- m 1)))
+      (let r i64 (- n q))
+      (push result r)
+      (if (== (% r 2) 1) (push result (- m c)) (push result (+ 2 c)))
+      (return result))))

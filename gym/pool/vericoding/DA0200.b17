@@ -1,0 +1,111 @@
+(module solve
+  (header
+    (purpose "A library holds at most k books and starts empty. Over n days a person requests book requests[i] on day i, each a number from 1 to n. A requested book not in the library is bought for 1 CHF and added; when the library already holds k books, one of them must be removed first, and any one may be chosen. Return the least total cost of satisfying every request, over every choice of books to remove.")
+    (invariants "The cost is between 0 and n, and equals min_cost of the requests from day 0 with an empty library: the least cost over every choice of the book to remove on each day the library is full and the request is missing.")
+    (failures "None."))
+  (ghost-fn valid_input ((n int) (k int) (requests (seq int))) bool
+    (body (and (and (and (>= n 1) (>= k 1)) (== (len requests) n))
+               (forall ((i int)) (=> (and (<= 0 i) (< i (len requests)))
+                 (and (<= 1 (idx requests i)) (<= (idx requests i) n)))))))
+  (ghost-fn valid_solution ((n int) (k int) (requests (seq int)) (cost int)) bool
+    (body (and (and (valid_input n k requests) (>= cost 0)) (<= cost n))))
+  (ghost-fn min2 ((a int) (b int)) int
+    (body (if (< a b) a b)))
+  (ghost-fn min_cost ((requests (seq int)) (k int) (i int) (lib (seq int)) (j int)) int
+    (requires (and (<= 0 i) (<= i (len requests))))
+    (requires (>= k 1))
+    (requires (and (<= 0 j) (<= (len lib) k)))
+    (requires (or (== j 0) (< j (len lib))))
+    (decreases (+ (* (- (len requests) i) (+ k 1)) (- k j)))
+    (body
+      (if (== i (len requests))
+        0
+        (if (contains lib (idx requests i))
+          (min_cost requests k (+ i 1) lib 0)
+          (if (< (len lib) k)
+            (+ 1 (min_cost requests k (+ i 1) (concat lib (seq-lit (idx requests i))) 0))
+            (if (< (+ j 1) (len lib))
+              (min2 (+ 1 (min_cost requests k (+ i 1) (seq_update lib j (idx requests i)) 0))
+                    (min_cost requests k i lib (+ j 1)))
+              (+ 1 (min_cost requests k (+ i 1) (seq_update lib j (idx requests i)) 0))))))))
+  (spec solve
+    (params (requests (ref (slice i64))) (n i64) (k i64))
+    (returns (cost i64))
+    (requires
+      (>= n 1)
+      (>= k 1)
+      (== (len requests) n)
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len requests)))
+        (and (<= 1 (idx requests i)) (<= (idx requests i) n)))))
+    (ensures
+      (valid_solution n k requests cost)
+      (== cost (min_cost requests k 0 (seq-lit) 0)))
+    (effects alloc))
+  (spec has
+    (params (lib (ref (slice i64))) (r i64))
+    (returns (b bool))
+    (ensures (== b (contains lib r)))
+    (effects))
+  (def has
+    (body
+      (let-mut p i64 0)
+      (while (< p (len lib))
+        (invariant (and (<= 0 p) (<= p (len lib))))
+        (invariant (forall ((q int)) (=> (and (<= 0 q) (< q p)) (!= (idx lib q) r))))
+        (decreases (- (len lib) p))
+        (if (== (idx lib p) r) (block (call law_contains lib r) (return true)) (block))
+        (set p (+ p 1)))
+      (call law_contains lib r)
+      (return false)))
+  (spec best
+    (params (requests (ref (slice i64))) (k i64) (i i64) (lib (vec i64)) (j i64))
+    (returns (c i64))
+    (requires (and (<= 0 i) (<= i (len requests))) (>= k 1) (and (<= 0 j) (<= (len lib) k)) (or (== j 0) (< j (len lib))))
+    (ensures (== c (min_cost requests k i lib j)) (and (<= 0 c) (<= c (- (len requests) i))))
+    (effects alloc))
+  (def best
+    (decreases (+ (* (- (len requests) i) (+ k 1)) (- k j)))
+    (body
+      (if (== i (len requests)) (return 0) (block))
+      (let r i64 (idx requests i))
+      (let ((found bool)) (call has (borrow lib) r))
+      (if found
+        (block (let ((c1 i64)) (call best requests k (+ i 1) lib 0)) (return c1))
+        (block))
+      (let m i64 (len lib))
+      (if (< m k)
+        (block
+          (let-mut grown (vec i64) (seq-build m (fn (q) (idx lib q))))
+          (assert (== grown lib))
+          (push grown r)
+          (assert (== grown (concat lib (seq-lit (idx requests i)))))
+          (assert (== (min_cost requests k i lib j)
+                      (+ 1 (min_cost requests k (+ i 1) (concat lib (seq-lit (idx requests i))) 0))))
+          (let ((c2 i64)) (call best requests k (+ i 1) grown 0))
+          (return (+ 1 c2)))
+        (block))
+      (let-mut swapped (vec i64) (seq-build m (fn (q2) (idx lib q2))))
+      (assert (== swapped lib))
+      (set-idx swapped j r)
+      (forall ((q3 int)) (call law_update_other lib j r q3))
+      (call law_update_at lib j r)
+      (call law_update_len lib j r)
+      (call law_seq_ext swapped (seq_update lib j r))
+      (assert (== swapped (seq_update lib j (idx requests i))))
+      (let ((c3 i64)) (call best requests k (+ i 1) swapped 0))
+      (if (< (+ j 1) m)
+        (block
+          (let ((c4 i64)) (call best requests k i lib (+ j 1)))
+          (assert (== (min_cost requests k i lib j)
+                      (min2 (+ 1 (min_cost requests k (+ i 1) (seq_update lib j (idx requests i)) 0))
+                            (min_cost requests k i lib (+ j 1)))))
+          (if (< (+ 1 c3) c4) (return (+ 1 c3)) (return c4)))
+        (block))
+      (assert (== (min_cost requests k i lib j)
+                  (+ 1 (min_cost requests k (+ i 1) (seq_update lib j (idx requests i)) 0))))
+      (return (+ 1 c3))))
+  (def solve
+    (body
+      (let lib (vec i64) (vec-new))
+      (let ((c i64)) (call best requests k 0 lib 0))
+      (return c))))

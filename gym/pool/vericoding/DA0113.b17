@@ -1,0 +1,36 @@
+(module solve
+  (header
+    (purpose "Two friends stand at different integer positions a and b, each from 1 to 1000, on a number line, and must meet at one position. Each friend's first move costs 1 tiredness, the second 2, and so on. Return the least total tiredness for them to meet.")
+    (invariants "The result is non-negative and equals tiredness_for_steps(|c - a|) + tiredness_for_steps(|b - c|), where c = (a + b) / 2, rounded down, and tiredness_for_steps(n) = 1 + 2 + ... + n = n(n + 1) / 2.")
+    (failures "None. The precondition keeps a and b from 1 to 1000 and different."))
+  (ghost-fn valid_input ((a int) (b int)) bool
+    (body (and (and (and (>= a 1) (<= a 1000)) (and (>= b 1) (<= b 1000))) (!= a b))))
+  (ghost-fn abs ((x int)) int
+    (body (if (>= x 0) x (neg x))))
+  (ghost-fn tiredness_for_steps ((n int)) int
+    (requires (>= n 0))
+    (body (/ (* n (+ n 1)) 2)))
+  (ghost-fn optimal_meeting_point ((a int) (b int)) int
+    (body (/ (+ a b) 2)))
+  (ghost-fn minimum_total_tiredness ((a int) (b int)) int
+    (requires (valid_input a b))
+    (body
+      (+ (tiredness_for_steps (abs (- (optimal_meeting_point a b) a)))
+         (tiredness_for_steps (abs (- b (optimal_meeting_point a b)))))))
+  (spec solve
+    (params (a i64) (b i64))
+    (returns (result i64))
+    (requires (>= a 1) (<= a 1000) (>= b 1) (<= b 1000) (!= a b))
+    (ensures
+      (>= result 0)
+      (== result (minimum_total_tiredness a b)))
+    (effects))
+  (def solve
+    (body
+      (let c i64 (/ (+ a b) 2))
+      (let da i64 (if (>= (- c a) 0) (- c a) (- a c)))
+      (let db i64 (if (>= (- b c) 0) (- b c) (- c b)))
+      (assert (== c (optimal_meeting_point a b)))
+      (assert (== da (abs (- c a))))
+      (assert (== db (abs (- b c))))
+      (return (+ (/ (* da (+ da 1)) 2) (/ (* db (+ db 1)) 2))))))

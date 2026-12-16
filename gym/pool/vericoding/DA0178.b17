@@ -1,0 +1,90 @@
+(module solve
+  (header
+    (purpose "Dima and his n friends stand in a circle, each showing 1 to 5 fingers. Starting from Dima, they count around the circle as many people as the fingers shown in all, and the person where the count stops cleans the apartment. Given the fingers each friend shows, count the ways Dima can show 1 to 5 fingers so that he does not clean.")
+    (invariants "The result is from 0 to 5 and equals count_valid_choices(n, friends): the number of d from 1 to 5 for which (sum_sequence(friends) + d) mod (n + 1) is not 1, where sum_sequence(friends) is the sum of the fingers the friends show.")
+    (failures "None. The precondition makes n the length of friends, at least 1, keeps every friend's fingers from 1 to 5, and keeps their sum plus 5 in i64."))
+  (ghost-fn valid_input ((n int) (friends (seq int))) bool
+    (body
+      (and (and (>= n 1) (== (len friends) n))
+           (forall ((i int)) (=> (and (<= 0 i) (< i (len friends))) (and (<= 1 (idx friends i)) (<= (idx friends i) 5)))))))
+  (ghost-fn sum_sequence ((s (seq int))) int
+    (decreases (len s))
+    (body (if (== (len s) 0) 0 (+ (idx s 0) (sum_sequence (drop s 1))))))
+  (ghost-fn dima_cleans ((n int) (friends (seq int)) (dima_fingers int)) bool
+    (requires (valid_input n friends))
+    (requires (and (<= 1 dima_fingers) (<= dima_fingers 5)))
+    (body (== (% (+ (sum_sequence friends) dima_fingers) (+ n 1)) 1)))
+  (ghost-fn count_valid_choices_helper ((n int) (friends (seq int)) (finger_count int)) int
+    (requires (valid_input n friends))
+    (requires (and (<= 1 finger_count) (<= finger_count 6)))
+    (decreases (- 6 finger_count))
+    (body
+      (if (> finger_count 5)
+        0
+        (if (not (dima_cleans n friends finger_count))
+          (+ 1 (count_valid_choices_helper n friends (+ finger_count 1)))
+          (count_valid_choices_helper n friends (+ finger_count 1))))))
+  (ghost-fn count_valid_choices ((n int) (friends (seq int))) int
+    (requires (valid_input n friends))
+    (body (count_valid_choices_helper n friends 1)))
+  (spec solve
+    (params (friends (ref (slice i64))) (n i64))
+    (returns (result i64))
+    (requires
+      (== (len friends) n)
+      (>= n 1)
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len friends))) (and (<= 1 (idx friends i)) (<= (idx friends i) 5))))
+      (in_i64 (+ (sum_sequence friends) 5)))
+    (ensures
+      (<= 0 result)
+      (<= result 5)
+      (== result (count_valid_choices n friends)))
+    (effects))
+  (lemma sum_drop_le (params (f (seq int)) (i int))
+    (requires
+      (and (<= 0 i) (<= i (len f)))
+      (forall ((k int)) (=> (and (<= 0 k) (< k (len f))) (>= (idx f k) 1))))
+    (ensures (<= (+ (sum_sequence (drop f i)) i) (sum_sequence f)))
+    (decreases i)
+    (body
+      (if (== i 0)
+        (assert (== (drop f 0) f))
+        (block
+          (call sum_drop_le f (- i 1))
+          (assert (== (drop (drop f (- i 1)) 1) (drop f i)))
+          (assert (== (sum_sequence (drop f (- i 1))) (+ (idx f (- i 1)) (sum_sequence (drop f i)))))))))
+  (def solve
+    (body
+      (assert (valid_input n friends))
+      (let-mut s i64 0)
+      (let-mut i i64 n)
+      (assert (== (len (drop friends n)) 0))
+      (assert (== (sum_sequence (drop friends n)) 0))
+      (while (> i 0)
+        (invariant (and (<= 0 i) (<= i n)))
+        (invariant (== s (sum_sequence (drop friends i))))
+        (decreases i)
+        (call sum_drop_le friends (- i 1))
+        (assert (== (drop (drop friends (- i 1)) 1) (drop friends i)))
+        (assert (== (sum_sequence (drop friends (- i 1))) (+ (idx friends (- i 1)) (sum_sequence (drop friends i)))))
+        (set s (+ s (idx friends (- i 1))))
+        (set i (- i 1)))
+      (assert (== (drop friends 0) friends))
+      (call sum_drop_le friends n)
+      (let m i64 (+ n 1))
+      (let-mut count i64 0)
+      (let-mut d i64 1)
+      (while (<= d 5)
+        (invariant (and (<= 1 d) (<= d 6)))
+        (invariant (== (+ count (count_valid_choices_helper n friends d)) (count_valid_choices n friends)))
+        (invariant (and (<= 0 count) (< count d)))
+        (decreases (- 6 d))
+        (assert (== (dima_cleans n friends d) (== (% (+ s d) m) 1)))
+        (assert (== (count_valid_choices_helper n friends d)
+                    (+ (if (dima_cleans n friends d) 0 1) (count_valid_choices_helper n friends (+ d 1)))))
+        (if (!= (% (+ s d) m) 1)
+          (set count (+ count 1))
+          (block))
+        (set d (+ d 1)))
+      (assert (== (count_valid_choices_helper n friends 6) 0))
+      (return count))))

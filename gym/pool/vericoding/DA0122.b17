@@ -1,0 +1,42 @@
+(module solve
+  (header
+    (purpose "Given two joysticks charged a1 and a2 percent, return the greatest number of minutes a game can last. Each minute one joystick is on the charger and gains 1 percent while the other loses 2 percent; a joystick at 1 percent at the start of a minute must be charged; the game goes on while both charges are positive.")
+    (invariants "The result is non-negative and equals count_valid_minutes(a1, a2): the minutes counted by charging, each minute, the joystick with less charge, the second on a tie, until a charge is at most 0 or both are 1. When a1 and a2 are both 1 the result is 0.")
+    (failures "None. The precondition bounds a1 and a2 by 500."))
+  (ghost-fn count_valid_minutes ((a int) (b int)) int
+    (requires (and (>= a 0) (>= b 0)))
+    (decreases (+ a b))
+    (body
+      (if (or (<= a 0) (<= b 0))
+        0
+        (if (and (== a 1) (== b 1))
+          0
+          (+ (if (or (> a 1) (> b 1)) 1 0)
+             (count_valid_minutes (if (< a b) (+ a 1) (- a 2)) (if (< a b) (- b 2) (+ b 1))))))))
+  (spec solve
+    (params (a1 i64) (a2 i64))
+    (returns (result i64))
+    (requires (>= a1 1) (<= a1 500) (>= a2 1) (<= a2 500))
+    (ensures
+      (>= result 0)
+      (== result (count_valid_minutes a1 a2))
+      (=> (and (== a1 1) (== a2 1)) (== result 0)))
+    (effects))
+  (def solve
+    (body
+      (let-mut x i64 a1)
+      (let-mut y i64 a2)
+      (let-mut count i64 0)
+      (while (and (and (> x 0) (> y 0)) (not (and (== x 1) (== y 1))))
+        (invariant (and (>= x 0) (>= y 0)))
+        (invariant (== (+ count (+ x y)) (+ a1 a2)))
+        (invariant (>= count 0))
+        (invariant (== (+ count (count_valid_minutes x y)) (count_valid_minutes a1 a2)))
+        (decreases (+ x y))
+        (assert (== (count_valid_minutes x y)
+                    (+ 1 (count_valid_minutes (if (< x y) (+ x 1) (- x 2)) (if (< x y) (- y 2) (+ y 1))))))
+        (set count (+ count 1))
+        (if (< x y)
+          (block (set x (+ x 1)) (set y (- y 2)))
+          (block (set x (- x 2)) (set y (+ y 1)))))
+      (return count))))

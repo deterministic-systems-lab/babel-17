@@ -1,0 +1,41 @@
+(module solve
+  (header
+    (purpose "Given n cubes, find the maximum height h of a pyramid built from levels 1 to h, where level i takes i(i + 1) / 2 cubes.")
+    (invariants "The result h is at least 1, and total_cubes_for_height(h) = h(h + 1)(h + 2) / 6, the cubes levels 1 to h take, is at most n, while total_cubes_for_height(h + 1) is greater than n.")
+    (failures "None. The precondition keeps n from 1 to 1000000000000000."))
+  (ghost-fn valid_input ((n int)) bool
+    (body (>= n 1)))
+  (ghost-fn total_cubes_for_height ((h int)) int
+    (requires (>= h 1))
+    (body (/ (* (* h (+ h 1)) (+ h 2)) 6)))
+  (ghost-fn valid_pyramid_height ((n int) (h int)) bool
+    (body
+      (and (and (valid_input n) (>= h 1))
+           (and (<= (total_cubes_for_height h) n) (> (total_cubes_for_height (+ h 1)) n)))))
+  (spec solve
+    (params (n i64))
+    (returns (result i64))
+    (requires (>= n 1) (<= n 1000000000000000))
+    (ensures
+      (>= result 1)
+      (valid_pyramid_height n result))
+    (effects))
+  (def solve
+    (body
+      (let-mut h i64 1)
+      (let-mut total i64 1)
+      (let-mut next i64 3)
+      (while (<= next (- n total))
+        (invariant (>= h 1))
+        (invariant (== (* 6 total) (* (* h (+ h 1)) (+ h 2))))
+        (invariant (== (* 2 next) (* (+ h 1) (+ h 2))))
+        (invariant (and (<= 1 total) (<= total n)))
+        (invariant (<= (+ h 1) next))
+        (decreases (- n total))
+        (set total (+ total next))
+        (set h (+ h 1))
+        (set next (+ next (+ h 1))))
+      (assert (== (total_cubes_for_height h) total))
+      (assert (== (total_cubes_for_height (+ h 1)) (+ total next)))
+      (assert (valid_pyramid_height n h))
+      (return h))))

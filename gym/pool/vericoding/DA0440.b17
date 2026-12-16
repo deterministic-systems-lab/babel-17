@@ -1,0 +1,71 @@
+(module solve
+  (header
+    (purpose "For each angle in degrees, from 1 to 179, find the minimum number of vertices n of a regular n-gon that has three vertices a, b and c with the angle abc equal to it.")
+    (invariants "The result has one entry per angle. With g = gcd(angle, 180), the entry is 2 * (180 / g) when angle / g = 180 / g - 1, and 180 / g otherwise.")
+    (failures "None. The precondition keeps every angle from 1 to 179. Allocation failure aborts."))
+  (ghost-fn gcd ((a int) (b int)) int
+    (requires (and (>= a 0) (>= b 0)))
+    (decreases b)
+    (body (if (== b 0) a (gcd b (% a b)))))
+  (ghost-fn valid_input ((angles (seq int))) bool
+    (body (forall ((i int)) (=> (and (<= 0 i) (< i (len angles))) (and (<= 1 (idx angles i)) (< (idx angles i) 180))))))
+  (ghost-fn compute_answer ((angle int)) int
+    (requires (and (<= 1 angle) (< angle 180)))
+    (body
+      (if (== (/ angle (gcd angle 180)) (- (/ 180 (gcd angle 180)) 1))
+        (* (/ 180 (gcd angle 180)) 2)
+        (/ 180 (gcd angle 180)))))
+  (ghost-fn correct_output ((angles (seq int)) (result (seq int))) bool
+    (requires (valid_input angles))
+    (body
+      (and (== (len result) (len angles))
+           (forall ((i int)) (=> (and (<= 0 i) (< i (len angles))) (== (idx result i) (compute_answer (idx angles i))))))))
+  (spec solve
+    (params (angles (ref (slice i64))))
+    (returns (result (vec i64)))
+    (requires (valid_input angles))
+    (ensures (correct_output angles result))
+    (effects alloc))
+  (spec answer
+    (params (angle i64))
+    (returns (r i64))
+    (requires (and (<= 1 angle) (< angle 180)))
+    (ensures (== r (compute_answer angle)))
+    (effects))
+  (def answer
+    (body
+      (let-mut u i64 angle)
+      (let-mut v i64 180)
+      (while (!= v 0)
+        (invariant (and (> u 0) (>= v 0)))
+        (invariant (== (gcd u v) (gcd angle 180)))
+        (decreases v)
+        (assert (== (gcd u v) (gcd v (% u v))))
+        (let t i64 (% u v))
+        (set u v)
+        (set v t))
+      (assert (== (gcd u v) u))
+      (let n180 i64 (/ 180 u))
+      (assert (<= n180 180))
+      (if (== (/ angle u) (- n180 1))
+        (return (* n180 2))
+        (return n180))))
+  (def solve
+    (body
+      (let n i64 (len angles))
+      (let-mut result (vec i64) (vec-new))
+      (let-mut i i64 0)
+      (while (< i n)
+        (invariant (and (<= 0 i) (<= i n)))
+        (invariant (== (len result) i))
+        (invariant (forall ((j int)) (=> (and (<= 0 j) (< j i)) (== (idx result j) (compute_answer (idx angles j))))))
+        (decreases (- n i))
+        (assert (and (<= 1 (idx angles i)) (< (idx angles i) 180)))
+        (let ((r i64)) (call answer (idx angles i)))
+        (ghost-let before (seq int) result)
+        (push result r)
+        (assert (forall ((k int)) (=> (and (<= 0 k) (< k i)) (== (idx result k) (idx before k)))))
+        (assert (== (idx result i) r))
+        (set i (+ i 1)))
+      (assert (correct_output angles result))
+      (return result))))
