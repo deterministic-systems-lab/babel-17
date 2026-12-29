@@ -14,6 +14,10 @@ assert h.violations("lemma assume'() ensures true {}\nmethod expect?() {}") == [
 # A "//" inside a string must not hide the code after it; nor may a verbatim string.
 assert h.violations('method M() { var s := "//"; assume false; }') == ["assume"]
 assert h.violations('method M() { var s := @"\\"; assume false; var t := ""; }') == ["assume"]
+# Block comments nest, as Dafny's do, and a "//" inside one is text: neither may hide the code after it.
+assert h.violations("method M() { r := 0; /* /* */ // */ assume {:axiom} false; }") == ["assume", "{:axiom}"]
+assert h.violations("method M() { /* // */ assume false; }") == ["assume"]
+assert h.violations("/* a /* nested */ assume */ method M() {}") == []
 # Allowed attributes, comments and old@label are fine.
 assert h.violations("lemma {:induction xs} L(xs: seq<int>) {} // {:axiom} @Axiom\n"
                     "method M() { label L: assert old@L(true); }") == []

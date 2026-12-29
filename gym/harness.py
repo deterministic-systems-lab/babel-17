@@ -169,11 +169,12 @@ SAFE_ATTRIBUTES = {"trigger", "induction", "fuel", "opaque", "isolate_assertions
                    "focus", "vcs_split_on_every_assert", "tailrecursion",
                    "IsolateAssertions", "Fuel", "Induction", "TailRecursion"}
 # One pass, leftmost match first, so "//" inside a string is a string, not a comment.
-# Verbatim strings (@"...", with "" as the escape) come before ordinary ones.
-# ponytail: block comments don't nest here, and an identifier like x'a' can look like a
-# char literal, so some legal code is falsely flagged (never falsely passed); a real
-# Dafny lexer fixes both if that ever bites.
-TOKEN = re.compile(r'//[^\n]*|/\*.*?\*/|@"(?:""|[^"])*"|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])\'|.', re.S)
+# Verbatim strings (@"...", with "" as the escape) come before ordinary ones. Block comments
+# nest, as Dafny's do, so violations() reads them itself: without that, `/* /* */ // */ assume`
+# hid a live assume.
+# ponytail: an identifier like x'a' can look like a char literal, so some legal code is
+# falsely flagged; a real Dafny lexer fixes it if that ever bites.
+TOKEN = re.compile(r'//[^\n]*|@"(?:""|[^"])*"|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])\'|.', re.S)
 AXIOM_WARNING = re.compile(r"has no \{:axiom\} annotation|bodyless")
 
 
@@ -290,8 +291,21 @@ def load_pool():
 
 
 def violations(code):
-    bare = "".join(" " if t[:2] in ("//", "/*") or t[:1] == '"' or t[:2] == '@"' or (t[:1] == "'" and len(t) > 1)
-                   else t for t in TOKEN.findall(code))
+    out, i = [], 0
+    while i < len(code):
+        if code.startswith("/*", i):  # inside, only /* and */ count, so "//" can't hide a */
+            depth, i = 1, i + 2
+            while depth and i < len(code):
+                if code.startswith(("/*", "*/"), i):
+                    depth, i = depth + (1 if code[i] == "/" else -1), i + 2
+                else:
+                    i += 1
+            out.append(" ")
+            continue
+        t = TOKEN.match(code, i).group()
+        out.append(" " if t[:2] == "//" or t[:1] == '"' or t[:2] == '@"' or (t[:1] == "'" and len(t) > 1) else t)
+        i += len(t)
+    bare = "".join(out)
     found = [k for k, rx in BANNED.items() if re.search(rx, bare)]
     attrs = re.findall(r"\{:\s*(\w+)|(?<![\w@])@\s*([A-Za-z]\w*)", bare)
     return found + sorted({f"{{:{a}}}" if a else f"@{b}" for a, b in attrs if (a or b) not in SAFE_ATTRIBUTES})

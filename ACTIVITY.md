@@ -4125,3 +4125,9 @@ The next 50 tasks in D127's order are ported, and four tasks earlier batches set
 - **Tests:** `gym/test_pool.py`, `gym/test_split.py` ("40 problems held out, 48 to train on") and `gym/test_harness.py` pass.
 - **Updated:** `gym/pool/vericoding/`, `gym/pool.jsonl`, `gym/pool.py`'s allowed survivors; the README's WP11 row; the roadmap's recent work, decisions waiting, critical path and Phase 2.
 - **Interfaces touched:** none.
+
+## 2026-12-29 · The harness's Dafny check reads nested block comments
+- **What:** `violations()` keeps `assume`, `expect`, `decreases *`, `include` and attributes off its allow-list out of a Dafny reply. It read a block comment as ending at its first `*/`, but Dafny's block comments nest. So in `/* /* */ // */ assume {:axiom} false;`, the check took `// */ assume {:axiom} false;` for a line comment, while Dafny read the `assume` as live code and verified a false `ensures` behind it. Codex's review of D128 found it.
+- **Fixed:** `violations()` reads block comments as Dafny does: they nest, and inside one only `/*` and `*/` count. `gym/test_harness.py` checks that case and two more.
+- **Recorded runs:** on all 1,149 Dafny replies recorded, the check gives the same verdict as before, and none of the 743 that verified has `assume`, `axiom` or a nested block comment. So no recorded verdict rested on the hole.
+- **Interfaces touched:** none.
