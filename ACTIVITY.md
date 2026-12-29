@@ -4139,6 +4139,18 @@ The next 50 tasks in D127's order are ported, and four tasks earlier batches set
   - **A goal after a failed one is proved by assuming it.** With `r := x`, `ensures r == x + 1` fails and the false `ensures r > x` after it isn't reported. A failing `assert` and a failing `calc` step hide a later clause the same way, and so does a failing `ensures` of a lemma that's called. `--isolate-assertions` counts the hidden clauses as verified. With the failing clause dropped, `ensures r > x` fails.
   - **Compiling:** Python and Java targets build and run here, each running a loop of 10M additions in under half a second. Go needs `goimports` and C# the .NET SDK, neither installed.
   - **Seeds:** `dafny verify` takes none, but `dafny measure-complexity` verifies each proof under n seeds (`--mutations`, `--random-seed`).
+- **Reviews:**
+  - **Codex** first failed on every call: `gpt-5.6-sol`, and the configured default `gpt-5.5`, were "not supported when using Codex with a ChatGPT account". The owner suspected Codex had moved on, and it had. `brew upgrade --cask codex` took the CLI from 0.145.0 to 0.180.0, and its catalog lists `gpt-6.3-astra` as its most capable model, which the reviews now use. `gym/harness.py` and `b17c/spec.py` still pin `gpt-5.6-sol` for their runs, which is the owner's to change.
+  - **A fresh Claude agent** tested the draft on Dafny 4.11 and found 8 problems. All are fixed:
+    - errors on neither of the draft's lists, such as a failing `:|`, hid the clauses after them, so every error is now droppable or costs every part, and one nobody classified costs every part;
+    - a task clause that's ill-formed once an earlier one is dropped now fails alone, rather than costing every part;
+    - a reply's own restated contracts changed its score, so the task's header now replaces the reply's;
+    - rounds now have a cap and run under all 11 seeds, with every error reported;
+    - a lemma call and a method call get the same error message, so calls are classified by what's called, and a drop leaves the lines where they were;
+    - entry check 4 now compares clause by clause, and the Dafny tasks' functions are compiled where they can be;
+    - the strengthened count was 39, not 40, and 36 of the 37 bounds are under rule 4;
+    - the right tier now says what an `int` outside `i64`'s range, a time near the limit and a reply that doesn't compile score.
+  - **Codex's review** on `gpt-6.3-astra` stopped before its report: OpenAI's classifier flagged it as a possible cybersecurity risk. Its log of experiments survived, and shows a hole in the harness as it is. Its lexer doesn't nest block comments, as Dafny does, so `/* /* */ // */ assume {:axiom} false;` passes the banned list, and Dafny verifies a false `ensures` behind it. `dafny audit` reports it. None of the 743 verified replies recorded so far has `assume`, `axiom` or a nested block comment, so no recorded verdict rests on it. D128 now asks for comments read as Dafny reads them, and the fix to the harness comes in a change of its own.
 - **Corrected:** the README's status paragraph still gave the pool as 85 tasks, from before D127's second batch. It now gives 175, 157 to train on and 18 held out.
 - **Updated:** DECISIONS (D128), the roadmap's recent work, decisions waiting and critical path, and the README.
 - **Not changed:** the code, the pool and the harness, until D128 is accepted.
