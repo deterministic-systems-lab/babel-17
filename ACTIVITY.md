@@ -4126,6 +4126,23 @@ The next 50 tasks in D127's order are ported, and four tasks earlier batches set
 - **Updated:** `gym/pool/vericoding/`, `gym/pool.jsonl`, `gym/pool.py`'s allowed survivors; the README's WP11 row; the roadmap's recent work, decisions waiting, critical path and Phase 2.
 - **Interfaces touched:** none.
 
+## 2026-12-29 · D128 proposed: a reward for D31's model trained on Dafny
+- **What:** the owner asked to continue. Of what the Phase 2 gate still needs, a reward for D31's model trained on Dafny is the item that needs a design rather than the owner's choices, and D123 left it out. D128 has:
+  - **the same problems,** the tasks in D123's pool, held out the same way;
+  - **each posed in Dafny as its B17 port poses it,** clause for clause, with the source's Dafny spec kept beside it;
+  - **D123's tiers with Dafny's verdicts,** verified under the canonical seed and 10 shuffled ones, as D23's are;
+  - **partial credit that drops each failing goal and verifies again,** since Dafny proves a goal after a failed one by assuming it;
+  - **the right tier judged by the port's spec,** on the port's held-out inputs, with the reply compiled and timed;
+  - **five entry checks,** among them that the Dafny task and the port agree on the port's checks' answers.
+- **Measured for it** on Dafny 4.11:
+  - **13 of the 175 tasks in the pool** have Dafny specs that don't resolve as posed: `dafny resolve --allow-warnings` on each source's preamble and signature finds a function it calls but doesn't define. The other 162 resolve.
+  - **A goal after a failed one is proved by assuming it.** With `r := x`, `ensures r == x + 1` fails and the false `ensures r > x` after it isn't reported. A failing `assert` and a failing `calc` step hide a later clause the same way, and so does a failing `ensures` of a lemma that's called. `--isolate-assertions` counts the hidden clauses as verified. With the failing clause dropped, `ensures r > x` fails.
+  - **Compiling:** Python and Java targets build and run here, each running a loop of 10M additions in under half a second. Go needs `goimports` and C# the .NET SDK, neither installed.
+  - **Seeds:** `dafny verify` takes none, but `dafny measure-complexity` verifies each proof under n seeds (`--mutations`, `--random-seed`).
+- **Corrected:** the README's status paragraph still gave the pool as 85 tasks, from before D127's second batch. It now gives 175, 157 to train on and 18 held out.
+- **Updated:** DECISIONS (D128), the roadmap's recent work, decisions waiting and critical path, and the README.
+- **Not changed:** the code, the pool and the harness, until D128 is accepted.
+
 ## 2026-12-29 · The harness's Dafny check reads nested block comments
 - **What:** `violations()` keeps `assume`, `expect`, `decreases *`, `include` and attributes off its allow-list out of a Dafny reply. It read a block comment as ending at its first `*/`, but Dafny's block comments nest. So in `/* /* */ // */ assume {:axiom} false;`, the check took `// */ assume {:axiom} false;` for a line comment, while Dafny read the `assume` as live code and verified a false `ensures` behind it. Codex's review of D128 found it.
 - **Fixed:** `violations()` reads block comments as Dafny does: they nest, and inside one only `/*` and `*/` count. `gym/test_harness.py` checks that case and two more.
