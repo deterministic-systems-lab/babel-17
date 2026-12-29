@@ -4126,6 +4126,55 @@ The next 50 tasks in D127's order are ported, and four tasks earlier batches set
 - **Updated:** `gym/pool/vericoding/`, `gym/pool.jsonl`, `gym/pool.py`'s allowed survivors; the README's WP11 row; the roadmap's recent work, decisions waiting, critical path and Phase 2.
 - **Interfaces touched:** none.
 
+## 2026-12-29 · D128 proposed: a reward for D31's model trained on Dafny
+- **What:** the owner asked to continue. Of what the Phase 2 gate still needs, a reward for D31's model trained on Dafny is the item that needs a design rather than the owner's choices, and D123 left it out. D128 has:
+  - **the same problems,** the tasks in D123's pool, held out the same way;
+  - **each posed in Dafny as its B17 port poses it,** clause for clause, with the source's Dafny spec kept beside it;
+  - **D123's tiers with Dafny's verdicts,** verified under the canonical seed and 10 shuffled ones, as D23's are;
+  - **partial credit that drops each failing goal and verifies again,** since Dafny proves a goal after a failed one by assuming it;
+  - **the right tier judged by the port's spec,** on the port's held-out inputs, with the reply compiled and timed;
+  - **five entry checks,** among them that the Dafny task and the port agree on the port's checks' answers.
+- **Measured for it** on Dafny 4.11:
+  - **13 of the 175 tasks in the pool** have Dafny specs that don't resolve as posed: `dafny resolve --allow-warnings` on each source's preamble and signature finds a function it calls but doesn't define. The other 162 resolve.
+  - **A goal after a failed one is proved by assuming it.** With `r := x`, `ensures r == x + 1` fails and the false `ensures r > x` after it isn't reported. A failing `assert` and a failing `calc` step hide a later clause the same way, and so does a failing `ensures` of a lemma that's called. `--isolate-assertions` counts the hidden clauses as verified. With the failing clause dropped, `ensures r > x` fails.
+  - **Compiling:** Python and Java targets build and run here, each running a loop of 10M additions in under half a second. Go needs `goimports` and C# the .NET SDK, neither installed.
+  - **Seeds:** `dafny verify` has no seed option of its own, but passes one to Boogie (`--boogie=/randomSeed:N`), and `dafny measure-complexity` verifies each proof under n seeds (`--mutations`, `--random-seed`).
+- **Reviews:**
+  - **Codex** first failed on every call: `gpt-5.6-sol`, and the configured default `gpt-5.5`, were "not supported when using Codex with a ChatGPT account". The owner suspected Codex had moved on, and it had. `brew upgrade --cask codex` took the CLI from 0.145.0 to 0.180.0, and its catalog lists `gpt-6.3-astra` as its most capable model, which the reviews now use. `gym/harness.py` and `b17c/spec.py` still pin `gpt-5.6-sol` for their runs, which is the owner's to change.
+  - **A fresh Claude agent** tested the draft on Dafny 4.11 and found 8 problems. All are fixed:
+    - errors on neither of the draft's lists, such as a failing `:|`, hid the clauses after them, so every error is now droppable or costs every part, and one nobody classified costs every part;
+    - a task clause that's ill-formed once an earlier one is dropped now fails alone, rather than costing every part;
+    - a reply's own restated contracts changed its score, so the task's header now replaces the reply's;
+    - rounds now have a cap and run under all 11 seeds, with every error reported;
+    - a lemma call and a method call get the same error message, so calls are classified by what's called, and a drop leaves the lines where they were;
+    - entry check 4 now compares clause by clause, and the Dafny tasks' functions are compiled where they can be;
+    - the strengthened count was 39, not 40, and 36 of the 37 bounds are under rule 4;
+    - the right tier now says what an `int` outside `i64`'s range, a time near the limit and a reply that doesn't compile score.
+  - **Codex's review** on `gpt-6.3-astra` stopped before its report: OpenAI's classifier flagged it as a possible cybersecurity risk. Its log of experiments survived, and shows a hole in the harness as it is. Its lexer doesn't nest block comments, as Dafny does, so `/* /* */ // */ assume {:axiom} false;` passes the banned list, and Dafny verifies a false `ensures` behind it. `dafny audit` reports it. None of the 743 verified replies recorded so far has `assume`, `axiom` or a nested block comment, so no recorded verdict rests on it. D128 now asks for comments read as Dafny reads them, and the next entry fixes the harness.
+  - **Codex's check of the revision,** asked for correctness and consistency rather than attacks, found 10 problems. All are fixed, and D128 is rewritten whole:
+    - **dropping a `forall` statement** could drop an assignment, so only ghost code is dropped, and a call that binds a variable isn't;
+    - **a compiled spec function** would let a reply call it, as `check_prime`'s could call `is_prime`, where B17's can't (`E-GHOST-002`), so the task's functions stay ghost and entry check 4 compiles copies of its own;
+    - **partial credit differed from B17's both ways,** on four replies it scored in both. A helper's failed `ensures` now withdraws the helper's others, a ghost `:|` can be dropped, and the 5-round cap ends in one run with every proof statement left dropped rather than in no part. The differences that remain are listed in D128, and the build compares paired replies;
+    - **`int` for `i64`** let a Dafny reply prove an answer that isn't an `i64`, such as 2^63 on `DV0069`'s empty input, so the tasks keep the port's domains, and division truncates as B17's does (D37);
+    - **entry check 4** didn't compare `requires`, and an `expect` stops at the first false clause, so it now compares each clause alone, on kept and rejected draws, and true, false or undefined;
+    - **the two pools weren't kept paired,** and the 175 tasks pose 173 problems, so the pairs are frozen in a manifest and a task fails on both sides or neither;
+    - **the gate's test set** isn't D128's to settle: M3's Dafny `abs` doesn't exclude the least `i64`, as B17's does, and D118's audit reads B17's results;
+    - **the right tier** now ranks outcomes as `gym/reward.py` does, and records the target and timings, and D128 says that the time limit binds Dafny's replies less than the step limit binds B17's;
+    - **the header** keeps the reply's `decreases`, which a recursive method may need, and parsing and resolving become separate stages;
+    - **two claims:** `dafny verify` takes a seed through Boogie, and "most ports with arithmetic" stating D60 ranges is 44 of the 175.
+  - **Codex's re-check of the rewrite** found the ten points addressed but two incomplete, and 7 more problems. All are fixed:
+    - **vector lengths** are now bounded below 2^63, as B17's are: Dafny verified a `seq` of 2^63 + 1 elements, on which `argsort`'s spec can't be met;
+    - **entry check 4** draws inputs apart from D125's narrowing, with each bound's values on either side, since all of `counting_bits`' draws lie between 0 and 960, so a Dafny bound of 961 would pass. And it tells undefined from undecided, which the interpreter's `holds` doesn't yet;
+    - **two more partial-credit differences,** a recursive call and a function's visible body, are listed with the others, and the paired replies become a regression test;
+    - **a function's precondition failing inside an `assert`** fell in both classes, so a failure takes the class of the innermost proof statement or clause it's in;
+    - **each reward's record** now has D123's hashes and the pinned verifier configuration;
+    - **running out of stack** is running out, as running out of depth is in B17, and D123's rescoring for a reply that never ends applies. The claim that the time limit binds Dafny's replies less is gone, since its value isn't set;
+    - **three claims narrowed:** APPS 986's zero reaches the verified tier rather than being paid 0.80, `DV0069`'s 2^63 scores 0 only where an empty input is drawn, and the 13 unresolved specs are unresolved as posed, 7 of them resolving with vericoding's solution, as checked here, where Codex counted 11.
+    - **Resting on Codex's runs:** the scores of the four replies in both languages, such as `counting_bits` returning `[0]` at 0.275 against B17's 0.35, and of the two more from its re-check. Checked here: the 173 problems, `check_prime`'s spec, `DV0069`'s clauses, `abs`'s and `Partition`'s Dafny tasks, the seed option and the 44.
+- **Corrected:** the README's status paragraph still gave the pool as 85 tasks, from before D127's second batch. It now gives 175, 157 to train on and 18 held out.
+- **Updated:** DECISIONS (D128), the roadmap's recent work, decisions waiting and critical path, and the README.
+- **Not changed:** the code, the pool and the harness, until D128 is accepted.
+
 ## 2026-12-29 · The harness's Dafny check reads nested block comments
 - **What:** `violations()` keeps `assume`, `expect`, `decreases *`, `include` and attributes off its allow-list out of a Dafny reply. It read a block comment as ending at its first `*/`, but Dafny's block comments nest. So in `/* /* */ // */ assume {:axiom} false;`, the check took `// */ assume {:axiom} false;` for a line comment, while Dafny read the `assume` as live code and verified a false `ensures` behind it. Codex's review of D128 found it.
 - **Fixed:** `violations()` reads block comments as Dafny does: they nest, and inside one only `/*` and `*/` count. `gym/test_harness.py` checks that case and two more.
