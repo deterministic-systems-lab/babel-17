@@ -4162,7 +4162,15 @@ The next 50 tasks in D127's order are ported, and four tasks earlier batches set
     - **the right tier** now ranks outcomes as `gym/reward.py` does, and records the target and timings, and D128 says that the time limit binds Dafny's replies less than the step limit binds B17's;
     - **the header** keeps the reply's `decreases`, which a recursive method may need, and parsing and resolving become separate stages;
     - **two claims:** `dafny verify` takes a seed through Boogie, and "most ports with arithmetic" stating D60 ranges is 44 of the 175.
-    - **Resting on Codex's runs:** the scores of the four replies in both languages, such as `counting_bits` returning `[0]` at 0.275 against B17's 0.35. Checked here: the 173 problems, `check_prime`'s spec, `DV0069`'s clauses, `abs`'s and `Partition`'s Dafny tasks, the seed option and the 44.
+  - **Codex's re-check of the rewrite** found the ten points addressed but two incomplete, and 7 more problems. All are fixed:
+    - **vector lengths** are now bounded below 2^63, as B17's are: Dafny verified a `seq` of 2^63 + 1 elements, on which `argsort`'s spec can't be met;
+    - **entry check 4** draws inputs apart from D125's narrowing, with each bound's values on either side, since all of `counting_bits`' draws lie between 0 and 960, so a Dafny bound of 961 would pass. And it tells undefined from undecided, which the interpreter's `holds` doesn't yet;
+    - **two more partial-credit differences,** a recursive call and a function's visible body, are listed with the others, and the paired replies become a regression test;
+    - **a function's precondition failing inside an `assert`** fell in both classes, so a failure takes the class of the innermost proof statement or clause it's in;
+    - **each reward's record** now has D123's hashes and the pinned verifier configuration;
+    - **running out of stack** is running out, as running out of depth is in B17, and D123's rescoring for a reply that never ends applies. The claim that the time limit binds Dafny's replies less is gone, since its value isn't set;
+    - **three claims narrowed:** APPS 986's zero reaches the verified tier rather than being paid 0.80, `DV0069`'s 2^63 scores 0 only where an empty input is drawn, and the 13 unresolved specs are unresolved as posed, 7 of them resolving with vericoding's solution, as checked here, where Codex counted 11.
+    - **Resting on Codex's runs:** the scores of the four replies in both languages, such as `counting_bits` returning `[0]` at 0.275 against B17's 0.35, and of the two more from its re-check. Checked here: the 173 problems, `check_prime`'s spec, `DV0069`'s clauses, `abs`'s and `Partition`'s Dafny tasks, the seed option and the 44.
 - **Corrected:** the README's status paragraph still gave the pool as 85 tasks, from before D127's second batch. It now gives 175, 157 to train on and 18 held out.
 - **Updated:** DECISIONS (D128), the roadmap's recent work, decisions waiting and critical path, and the README.
 - **Not changed:** the code, the pool and the harness, until D128 is accepted.

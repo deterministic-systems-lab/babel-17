@@ -242,7 +242,7 @@ All three items held, so Phase 1 began on 2026-10-28. Two pieces of Phase 0 that
   - **Bounded:** 12, each at or below the edge measured on its reference's checked run.
   - **Ported again:** APPS 864, 986 and 2202 take their vectors first. APPS 1623 defines the sums its Dafny spec leaves undefined, as its statement says: its wrong maximum came from vericoding's solution, which the second batch's port took, not from the Dafny spec.
   - **Set aside:** 6 from APPS. Three Dafny specs contradict their statements, two take a modulus their statements don't state, and one has too few inputs for check 5.
-- **D128 proposed:** a reward for D31's model trained on Dafny, which D123 left out. The model trains on the pool's problems, each posed in Dafny as its B17 port poses it, for D123's tiers with Dafny's verdicts. Partial credit drops each failing goal and verifies again, since Dafny proves a goal after a failed one by assuming it, and the right tier judges a compiled reply's outputs by the port's spec on the port's held-out inputs.
+- **D128 proposed:** a reward for D31's model trained on Dafny, which D123 left out. The model trains on the pool's problems, each posed in Dafny as its B17 port poses it, for D123's tiers with Dafny's verdicts. Partial credit drops each failing goal it can and verifies again, since Dafny proves a goal after a failed one by assuming it, and the right tier judges a compiled reply's outputs by the port's spec on the port's held-out inputs.
 - **CI** runs eight `b17c` self-checks on Linux for every pull request. They include the core library's witnesses, the agent protocol's and the manual's checks that need no Z3, and the Rust backend's differential tests on rustc 1.99.1.
 
 ### Decisions waiting for the owner

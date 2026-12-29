@@ -2184,7 +2184,7 @@ D1–D11 come from the design spec, *MFL: A Machine-First Language — Design Sp
   - **Each Dafny task says what its port says:**
     - **Its `requires` and `ensures`:** the port's clauses strengthened under D127's rule 1, its bounds under rule 4, its D60 ranges, and each function the source calls but doesn't define, defined as the port defines it. The source's Dafny spec stays beside the port, as D123 and D127 keep it.
     - **One `ensures` clause for each of the port's,** in the same order, so the two count the same parts.
-    - **The port's domains:** an `i64` is a subset type of `int` over `i64`'s range, on parameters, sequence elements, data fields and results alike. So a Dafny reply must show that its results are in range, as a B17 reply's types do. Inside, it may compute with `int`, and so needn't prove that its intermediate values fit, as a B17 reply must (D60). That's a difference between the languages, which the gate measures, not a difference in tasks.
+    - **The port's domains:** an `i64` is a subset type of `int` over `i64`'s range, on parameters, sequence elements, data fields and results alike, and a vector's or slice's length is below 2^63, as B17's are. So a Dafny reply must show that its results are in range, as a B17 reply's types do. Inside, it may compute with `int`, and so needn't prove that its intermediate values fit, as a B17 reply must (D60). That's a difference between the languages, which the gate measures, not a difference in tasks.
     - **The port's operators:** B17's division and remainder truncate toward zero (D37), and Dafny's are Euclidean. So a clause that divides a value that may be negative does it through a function that truncates. Vectors become `seq`s, and slices, tuples and lengths keep the port's meaning.
     - **The port's ghost-fns stay ghost,** so a Dafny reply can't call them, as a B17 def can't (`E-GHOST-002`). `check_prime`'s spec is `res == is_prime(n)`, which a compiled `is_prime` would answer in one line.
     - **The port's parameter names,** so a held-out input passes to both by name.
@@ -2208,30 +2208,33 @@ D1–D11 come from the design spec, *MFL: A Machine-First Language — Design Sp
       - a loop invariant that fails;
       - a helper's `ensures` clause that fails, and the helper's other `ensures` with it, as B17 withdraws all of a def's postconditions when one fails;
       - a task's `ensures` clause that fails, or that's ill-formed once an earlier one is dropped.
+    - **A failure takes the class of the innermost proof statement, task clause or helper `ensures` it's in:** a function's precondition that fails inside an `assert` drops the `assert`.
     - **Everything else costs every part,** as a B17 clause needs every runtime goal proved (D123). That covers a failing precondition of a call to a compiled method or to a function, termination, well-formedness of compiled code, a frame, a compiled `:|`, a variable that may be uninitialized, a subset type's constraint, a result outside `i64`'s range included, conflicting assignments, a missing case, and running out of resource. The harness classifies each error by its message and by what it points at, and an error it can't classify costs every part too.
     - **After 5 rounds,** the harness drops every proof statement and loop invariant of the reply's that's left, and verifies once more.
     - **A part counts** when its clause is still there and the last round has no error at all. The reply's other goals together are one more part, which counts when nothing of the reply's was dropped.
-    - **Where it differs from B17's closure:**
+    - **Where it differs from B17's closure,** as found so far:
       - a task clause that's ill-formed only once an earlier one is dropped fails, where B17 checks its spec's well-formedness as posed, so `counting_bits` returning `[0]` scores 0.275 against B17's 0.35;
-      - a failure that costs every part costs them even in a helper the posed method never calls, where B17 counts only the defs it calls;
+      - a failure that costs every part costs them even in a helper the posed method never calls, where B17's closure withholds only the reply's extra part;
+      - a recursive call still assumes the posed method's clauses that weren't dropped, where B17 withdraws them all at a recursive call once one fails, so an `abs` that recurses on x − 1 and returns 0 scores 0.40 against 0.30;
+      - a function's body stays visible after its failed `ensures` is dropped, since Dafny's functions are transparent, so a function in the helper's place scores 0.30 against 0.20;
       - a reply that needs the fallback after 5 rounds may lose parts B17 would give.
 
-      The build scores a set of replies, each written in both languages for the same task, and records where the two partial credits differ.
+      The build keeps a set of replies, each written in both languages for the same task, as a regression test, with each difference that remains recorded.
   - **Right on held-out inputs:**
     - **The inputs** are the B17 task's: D88's draws under the secret, seeded by its problem and the port's spec hash. So the two models' replies run on the same 25 inputs.
     - **The reference is the port's spec.** The reply is compiled, to a target the harness pins as it pins Dafny's version, and runs on each input. Its results convert to B17's values by the task's types. They're judged as a B17 reply's are: by the interpreter, with every `ensures` clause of the port's spec evaluated on them.
-    - **Outcomes rank as `gym/reward.py` ranks B17's:** a wrong result or a runtime error on any input scores 0. Otherwise, an input that runs out of time, or whose clause the interpreter can't decide, keeps 0.80. A verified reply that doesn't compile keeps 0.80 too. Each is recorded for triage.
-    - **The limit is time, not steps,** since Dafny counts no steps. Each input gets a fixed number of seconds, set when the Dafny tasks are built.
-    - **Each reward records** the reply's hash, the target, Dafny's version, the machine and each input's time. So a reward can be recomputed, as D123 asks, except that a rerun may differ on an input whose time was near the limit.
+    - **Outcomes rank as `gym/reward.py` ranks B17's:** a wrong result or a runtime error on any input scores 0. Otherwise, an input that runs out of time, or whose clause the interpreter can't decide, keeps 0.80. Running out of stack is running out, as running out of depth is in B17, and a reply that runs out is rescored 0 if triage shows it never ends (D123). A verified reply that doesn't compile keeps 0.80 too. Each is recorded for triage.
+    - **The limit is time, not steps,** since Dafny counts no steps. Each input gets a fixed number of seconds, set when the Dafny tasks are built. A compiled `:|` may choose any value that meets it, so a run is judged on the value the pinned compiler chooses.
+    - **Each reward records what recomputing it needs,** as D123's do: the reply's hash, the port's spec hash and the Dafny task's, the inputs' hash, and the verifier: Dafny's version, the solver build, the seeds and the resource limit, all pinned, so that a run under another Dafny refuses to start. It also records the target, the machine and each input's time, since a rerun may differ on an input whose time was near the limit.
   - **A Dafny task enters D31's pool** when its port is in D123's pool and:
     1. it resolves, with none of the banned constructs, no item without a body, the port's domains and one `ensures` clause for each of the port's;
     2. a reference Dafny method verifies under the canonical seed and 10 shuffled ones: vericoding's or AlgoVeri's solution where it does, or one written with the task;
     3. compiled, the reference is right under the port's spec on each of the port's 25 held-out inputs, within a tenth of the time limit;
-    4. **the two specs agree,** on the port's draws, both those its `requires` keep and those they reject:
+    4. **the two specs agree,** on the port's draws, both those its `requires` keep and those they reject, and on inputs drawn apart from D125's narrowing, with the values on either side of each bound:
        - each Dafny `requires` holds exactly when the port's does;
-       - on each kept input, each Dafny `ensures` clause, evaluated alone, is true, false or undefined exactly when the port's clause in the same place is, for each output the port's checks give: its reference def's, its mutants' where they return one, and check 6's trivial defs'.
+       - on each kept input, each Dafny `ensures` clause, evaluated alone, is true, false, undefined or undecided exactly when the port's clause in the same place is, for each output the port's checks give: its reference def's, its mutants' where they return one, and check 6's trivial defs'.
 
-       Dafny evaluates the clauses through compiled copies of the task's functions, made for this check alone. A clause that either side can't decide is reviewed instead, and the review recorded;
+       A clause is undefined where it calls a function outside its `requires`. Dafny evaluates the clauses through compiled copies of the task's functions, made for this check alone, each checking its `requires` before it runs. The interpreter is extended to tell undefined from undecided, which `holds` doesn't yet. A clause that either side can't decide is reviewed instead, and the review recorded;
     5. no trivial answer verifies: check 6's defs (D127) written in Dafny, with any candidates Dafny's types add.
   - **Not in D128:**
     - the Dafny tasks themselves, which are written once it's accepted, as the pool's ports followed D123;
@@ -2240,10 +2243,10 @@ D1–D11 come from the design spec, *MFL: A Machine-First Language — Design Sp
 - **Why:**
   - **D31's comparison isolates the language** only if the problems, the specs and the reward are the same. D31's reason is that "a win could come from training alone rather than from the language", and a Dafny model trained on other problems, or on weaker specs, would differ in more than its language.
   - **The Dafny sources can't be posed as they are:**
-    - **13 of the 175 tasks in the pool** have Dafny specs that don't resolve, since they call functions their sources don't define, as `dafny resolve` shows.
-    - **39 of the 175 ports were strengthened** under rule 1: 9 when D127 was built, then 14, 7 and 9 in its three batches. So each of their sources is met by an answer its problem rules out, such as a cost of 0 for APPS 986's library, which vericoding's own solution returns. The Dafny model would be paid 0.80 for such answers where the B17 model isn't.
+    - **13 of the 175 tasks in the pool** have Dafny specs that don't resolve as posed, as `dafny resolve` shows: their preamble and signature call functions they don't define. vericoding's solution defines some of them, and 7 of the 13 resolve with it. Their ports define them from the statement, or replace them.
+    - **39 of the 175 ports were strengthened** under rule 1: 9 when D127 was built, then 14, 7 and 9 in its three batches. So each of their sources is met by an answer its problem rules out, such as a cost of 0 for APPS 986's library, which vericoding's own solution returns. The Dafny model would reach the verified tier with such answers where the B17 model can't.
     - **36 were bounded** under rule 4, and 44 state D60 ranges with `in_i64`.
-  - **The port's domains:** with `int` in place of `i64`, a Dafny reply could prove an answer the port rules out. `DV0069`'s spec admits an empty input, and asks only for a result of at least 0 there, so 2^63 meets it over `int`. It isn't an `i64`, though, so the right tier would score the reply 0, with no hole in Dafny or its compiler.
+  - **The port's domains:** with `int` in place of `i64`, a Dafny reply could prove an answer the port rules out. `DV0069`'s spec admits an empty input, and asks only for a result of at least 0 there, so 2^63 meets it over `int`. It isn't an `i64`, though, so where an empty input is drawn the right tier would score the reply 0, with no hole in Dafny or its compiler.
   - **Pairs in a manifest:** the 175 tasks pose 173 problems, as `gym/split.json` names them, so dropping a task from one side alone would change what each model trains on.
   - **Dropping what fails, measured on Dafny 4.11:**
     - With `r := x`, the clauses `ensures r == x + 1` and `ensures r > x` get one error, on the first. The second is false, but goes unreported, since Dafny proves it by assuming the first.
@@ -2269,12 +2272,12 @@ D1–D11 come from the design spec, *MFL: A Machine-First Language — Design Sp
   - **Partial credit from Dafny's error list as it is:** pays for an `assert false` first.
   - **One verification per clause with the task's other clauses removed:** a clause can still rest on a failed `assert` of the reply's.
   - **Every Dafny error droppable:** a compiled `:|` or a subset type's constraint can't be dropped without changing what the code does, and hides the clauses after it.
-  - **A count of steps for the right tier,** as B17's: Dafny has none. Compiling erases the ghost code and invariants that B17's checked run counts, so the time limit binds Dafny's replies less than the step limit binds B17's. The gate reports how many of each model's replies reach their limit.
+  - **A count of steps for the right tier,** as B17's: Dafny has none. Compiling erases the ghost code and invariants that B17's checked run counts, so the two limits measure different work. The gate reports how many of each model's replies reach their limit.
   - **The reply's own `ensures`, compiled and run as the reference:** a clause with an unbounded quantifier doesn't compile.
   - **Other Dafny tasks for D31's model,** such as DafnyBench's or the rest of vericoding's: more of them, but not the problems the B17 model trains on.
 - **Cost:**
   - **A Dafny task for each of the 175,** written and checked as a port is, and one for each task the pool gains.
-  - **Partial credit needs up to 6 verifications, each under 11 seeds,** where B17's closure needs one run under D23's seeds. And it only approximates B17's, as listed above.
+  - **Partial credit needs up to 6 verifications, each under 11 seeds,** where B17's needs one under D23's seeds and the closure's rechecks. And it only approximates B17's, as listed above.
   - **The harness classifies Dafny's errors,** whose messages change as Dafny does, so its Dafny version stays pinned, and each class is tested.
   - **The right tier compiles each verified reply,** and its time limit isn't as exactly reproducible as a step count.
-- **Touches:** D23; D31; D37; D60; D80; D88; D98; D118; D123; D127; WP11; `gym/harness.py`, `gym/reward.py`; `gym/pool/`, `gym/split.json`; the roadmap; README.
+- **Touches:** D23; D31; D37; D60; D80; D88; D98; D118; D123; D125; D127; WP11; `gym/harness.py`, `gym/reward.py`; `gym/pool/`, `gym/split.json`; the roadmap; README.
