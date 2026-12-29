@@ -1,0 +1,83 @@
+(module solve
+  (header
+    (purpose "Given the scores of 1 to 100 questions, each from 1 to 100, return the largest sum of a subset of them that is not a multiple of 10, or 0 if there is none.")
+    (invariants "If the total of all scores is not a multiple of 10, the result is the total. Otherwise, if every score is a multiple of 10, the result is 0. Otherwise the result is the total less the smallest score that is not a multiple of 10.")
+    (failures "None."))
+  (ghost-fn sum ((scores (seq int))) int
+    (decreases (len scores))
+    (body (if (== (len scores) 0) 0 (+ (idx scores 0) (sum (drop scores 1))))))
+  (ghost-fn all_multiples_of_10 ((scores (seq int))) bool
+    (body (forall ((i int)) (=> (and (<= 0 i) (< i (len scores))) (== (% (idx scores i) 10) 0)))))
+  (ghost-fn is_smallest_non_multiple ((scores (seq int)) (value int)) bool
+    (body
+      (and (and (contains scores value) (!= (% value 10) 0))
+           (forall ((x int)) (=> (and (contains scores x) (!= (% x 10) 0)) (<= value x))))))
+  (ghost-fn correct_result ((scores (seq int)) (result int)) bool
+    (body
+      (if (!= (% (sum scores) 10) 0)
+        (== result (sum scores))
+        (if (all_multiples_of_10 scores)
+          (== result 0)
+          (exists ((smallest_non_multiple int))
+            (and (is_smallest_non_multiple scores smallest_non_multiple)
+                 (== result (- (sum scores) smallest_non_multiple))))))))
+  (spec solve
+    (params (scores (ref (slice i64))))
+    (returns (result i64))
+    (requires
+      (> (len scores) 0)
+      (<= (len scores) 100)
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len scores))) (and (<= 1 (idx scores i)) (<= (idx scores i) 100)))))
+    (ensures (correct_result scores result))
+    (effects))
+  (lemma sum_snoc (params (s (seq int)) (x int))
+    (ensures (== (sum (concat s (seq-lit x))) (+ (sum s) x)))
+    (decreases (len s))
+    (body
+      (if (== (len s) 0)
+        (block
+          (assert (== (concat s (seq-lit x)) (seq-lit x)))
+          (assert (== (drop (seq-lit x) 1) (seq-lit)))
+          (assert (== (sum (seq-lit x)) (+ x (sum (drop (seq-lit x) 1)))))
+          (assert (== (sum s) 0)))
+        (block
+          (assert (== (drop (concat s (seq-lit x)) 1) (concat (drop s 1) (seq-lit x))))
+          (call sum_snoc (drop s 1) x)
+          (assert (== (sum (concat s (seq-lit x))) (+ (idx (concat s (seq-lit x)) 0) (sum (drop (concat s (seq-lit x)) 1)))))
+          (assert (== (sum s) (+ (idx s 0) (sum (drop s 1)))))))))
+  (def solve
+    (body
+      (let n i64 (len scores))
+      (let-mut total i64 0)
+      (let-mut best i64 -1)
+      (let-mut i i64 0)
+      (call law_take_none scores)
+      (assert (== (sum (seq-lit)) 0))
+      (while (< i n)
+        (invariant (and (<= 0 i) (<= i n)))
+        (invariant (== total (sum (take scores i))))
+        (invariant (and (<= 0 total) (<= total (* 100 i))))
+        (invariant (and (<= -1 best) (< best i)))
+        (invariant (=> (== best -1) (forall ((j int)) (=> (and (<= 0 j) (< j i)) (== (% (idx scores j) 10) 0)))))
+        (invariant (=> (>= best 0) (!= (% (idx scores best) 10) 0)))
+        (invariant (=> (>= best 0)
+          (forall ((j int)) (=> (and (and (<= 0 j) (< j i)) (!= (% (idx scores j) 10) 0)) (<= (idx scores best) (idx scores j))))))
+        (decreases (- n i))
+        (let x i64 (idx scores i))
+        (if (!= (% x 10) 0)
+          (if (or (== best -1) (< x (idx scores best))) (set best i) (block))
+          (block))
+        (call law_take_step scores i)
+        (call sum_snoc (take scores i) x)
+        (set total (+ total x))
+        (set i (+ i 1)))
+      (call law_take_all scores)
+      (if (!= (% total 10) 0) (return total) (block))
+      (if (== best -1)
+        (block
+          (assert (all_multiples_of_10 scores))
+          (return 0))
+        (block))
+      (assert (not (all_multiples_of_10 scores)))
+      (assert (is_smallest_non_multiple scores (idx scores best)))
+      (return (- total (idx scores best))))))

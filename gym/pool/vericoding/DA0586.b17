@@ -1,0 +1,28 @@
+(module solve
+  (header
+    (purpose "Given a seat x centimeters wide, return the greatest number of people who can sit on it, when each takes y centimeters and there must be a gap of at least z centimeters between any two people and between each end of the seat and the nearest person.")
+    (invariants "The result equals max_people(x, y, z), which is (x - z) / (y + z). It is non-negative, result * (y + z) <= x - z, and x - z < (result + 1) * (y + z).")
+    (failures "None. The precondition has x, y and z at least 1 and y + 2 * z <= x."))
+  (ghost-fn valid_input ((x int) (y int) (z int)) bool
+    (body (and (and (and (>= x 1) (>= y 1)) (>= z 1)) (<= (+ y (* 2 z)) x))))
+  (ghost-fn max_people ((x int) (y int) (z int)) int
+    (requires (valid_input x y z))
+    (body (/ (- x z) (+ y z))))
+  (ghost-fn valid_solution ((x int) (y int) (z int) (result int)) bool
+    (requires (valid_input x y z))
+    (body
+      (and (and (== result (max_people x y z)) (>= result 0))
+           (and (<= (* result (+ y z)) (- x z)) (< (- x z) (* (+ result 1) (+ y z)))))))
+  (spec solve
+    (params (x i64) (y i64) (z i64))
+    (returns (result i64))
+    (requires
+      (>= x 1)
+      (>= y 1)
+      (>= z 1)
+      (<= (+ y (* 2 z)) x))
+    (ensures (valid_solution x y z result))
+    (effects))
+  (def solve
+    (body
+      (return (/ (- x z) (+ y z))))))

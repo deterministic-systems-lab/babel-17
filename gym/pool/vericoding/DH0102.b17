@@ -1,0 +1,28 @@
+(module choose_num
+  (header
+    (purpose "Given positive integers x and y, return the largest even integer in the range [x, y] inclusive, or -1 if there is none.")
+    (invariants "When x > y the result is -1. Otherwise either the result is -1 and no integer from x to y is even, or the result is even, from x to y, and no even integer from x to y is greater than it.")
+    (failures "None."))
+  (ghost-fn no_even_in_range ((x int) (y int)) bool
+    (body (forall ((i int)) (=> (and (<= x i) (<= i y)) (!= (% i 2) 0)))))
+  (ghost-fn is_largest_even_in_range ((x int) (y int) (result int)) bool
+    (body
+      (and (and (== (% result 2) 0) (and (<= x result) (<= result y)))
+           (forall ((i int)) (=> (and (and (< result i) (and (<= x i) (<= i y))) (== (% i 2) 0)) (<= i result))))))
+  (ghost-fn correct_result ((x int) (y int) (result int)) bool
+    (body
+      (if (> x y)
+        (== result -1)
+        (or (and (== result -1) (no_even_in_range x y)) (is_largest_even_in_range x y result)))))
+  (spec choose_num
+    (params (x i64) (y i64))
+    (returns (result i64))
+    (requires (> x 0) (> y 0))
+    (ensures (correct_result x y result))
+    (effects))
+  (def choose_num
+    (body
+      (if (> x y) (return -1) (block))
+      (if (== (% y 2) 0) (return y) (block))
+      (if (== x y) (return -1) (block))
+      (return (- y 1)))))

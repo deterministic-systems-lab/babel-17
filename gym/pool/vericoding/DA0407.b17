@@ -1,0 +1,59 @@
+(module solve
+  (header
+    (purpose "Given n notes, each with a maximum volume a_i and a total volume b_i, return the greatest total joy: a note is playable when some piano volume x_i and guitar volume y_i have 1 <= x_i <= a_i, 1 <= y_i <= a_i and x_i + y_i = b_i, and it adds x_i * y_i to the joy, while an unplayable note subtracts 1.")
+    (invariants "The result equals sum_contributions(a, b): the sum over the notes of (b_i / 2) * (b_i - b_i / 2) when b_i > 1 and 2 * a_i >= b_i, and -1 otherwise.")
+    (failures "None. The precondition has a and b of the same length, each playable note's product in i64, and every suffix's total in i64."))
+  (ghost-fn sum_contributions ((a (seq int)) (b (seq int))) int
+    (requires (== (len a) (len b)))
+    (decreases (len a))
+    (body
+      (if (== (len a) 0)
+        0
+        (+ (if (and (> (idx b 0) 1) (>= (* 2 (idx a 0)) (idx b 0)))
+             (* (/ (idx b 0) 2) (- (idx b 0) (/ (idx b 0) 2)))
+             -1)
+           (sum_contributions (drop a 1) (drop b 1))))))
+  (spec solve
+    (params (a (ref (slice i64))) (b (ref (slice i64))))
+    (returns (result i64))
+    (requires
+      (== (len a) (len b))
+      (forall ((i int))
+        (=> (and (and (<= 0 i) (< i (len a))) (and (> (idx b i) 1) (>= (* 2 (idx a i)) (idx b i))))
+            (in_i64 (* (/ (idx b i) 2) (- (idx b i) (/ (idx b i) 2))))))
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len a))) (in_i64 (sum_contributions (drop a i) (drop b i))))))
+    (ensures (== result (sum_contributions a b)))
+    (effects))
+  (lemma unfold_at (params (a (seq int)) (b (seq int)) (i int))
+    (requires (== (len a) (len b)) (and (<= 0 i) (< i (len a))))
+    (ensures
+      (== (sum_contributions (drop a i) (drop b i))
+          (+ (if (and (> (idx b i) 1) (>= (* 2 (idx a i)) (idx b i)))
+               (* (/ (idx b i) 2) (- (idx b i) (/ (idx b i) 2)))
+               -1)
+             (sum_contributions (drop a (+ i 1)) (drop b (+ i 1))))))
+    (body
+      (assert (== (idx (drop a i) 0) (idx a i)))
+      (assert (== (idx (drop b i) 0) (idx b i)))
+      (assert (== (drop (drop a i) 1) (drop a (+ i 1))))
+      (assert (== (drop (drop b i) 1) (drop b (+ i 1))))))
+  (def solve
+    (body
+      (let-mut total i64 0)
+      (let-mut i i64 (len a))
+      (assert (== (len (drop a i)) 0))
+      (while (> i 0)
+        (invariant (and (<= 0 i) (<= i (len a))))
+        (invariant (== total (sum_contributions (drop a i) (drop b i))))
+        (decreases i)
+        (set i (- i 1))
+        (let bi i64 (idx b i))
+        (let-mut c i64 -1)
+        (if (and (> bi 1) (<= (- bi (/ bi 2)) (idx a i)))
+          (set c (* (/ bi 2) (- bi (/ bi 2))))
+          (block))
+        (call unfold_at a b i)
+        (set total (+ c total)))
+      (assert (== (drop a 0) a))
+      (assert (== (drop b 0) b))
+      (return total))))

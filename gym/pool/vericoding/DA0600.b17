@@ -1,0 +1,28 @@
+(module count_divisible
+  (header
+    (purpose "Given non-negative integers a <= b and a positive integer x, count the integers in the range a to b, inclusive, that x divides.")
+    (invariants "The result is non-negative and equals count_divisible_in_range(a, b, x): b / x + 1 when a is 0, and b / x - (a - 1) / x otherwise, with / rounding down.")
+    (failures "None. The precondition keeps the result in i64: b / x + 1 fits when a is 0."))
+  (ghost-fn count_divisible_in_range ((a int) (b int) (x int)) int
+    (requires (and (and (>= a 0) (>= b a)) (> x 0)))
+    (body
+      (if (== a 0)
+        (+ (/ b x) 1)
+        (- (/ b x) (/ (- a 1) x)))))
+  (spec count_divisible
+    (params (a i64) (b i64) (x i64))
+    (returns (count i64))
+    (requires
+      (>= a 0)
+      (>= b a)
+      (> x 0)
+      (=> (== a 0) (in_i64 (+ (/ b x) 1))))
+    (ensures
+      (== count (count_divisible_in_range a b x))
+      (>= count 0))
+    (effects))
+  (def count_divisible
+    (body
+      (if (== a 0)
+        (return (+ (/ b x) 1))
+        (return (- (/ b x) (/ (- a 1) x)))))))

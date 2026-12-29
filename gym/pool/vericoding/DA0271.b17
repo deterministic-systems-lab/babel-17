@@ -1,0 +1,66 @@
+(module solve
+  (header
+    (purpose "Given n columns and m squares, each appearing in a column from 1 to n and stacking there, return the points earned: each time every column holds at least one square, the bottom row is removed for 1 point and the squares drop down.")
+    (invariants "The result is from 0 to m. It is at most count_occurrences(squares, col), the number of squares in column col, for every column from 1 to n, and equals it for some column from 1 to n.")
+    (failures "None. The precondition keeps n and m from 1 to 1000, the length of squares m, and every square from 1 to n."))
+  (ghost-fn count_occurrences ((s (seq int)) (value int)) int
+    (decreases (len s))
+    (body (if (== (len s) 0) 0 (+ (if (== (idx s 0) value) 1 0) (count_occurrences (drop s 1) value)))))
+  (ghost-fn correct_result ((n int) (squares (seq int)) (result int)) bool
+    (body
+      (and (and (<= 0 result) (<= result (len squares)))
+           (and (forall ((col int)) (=> (and (<= 1 col) (<= col n)) (<= result (count_occurrences squares col))))
+                (exists ((col int)) (and (and (<= 1 col) (<= col n)) (== result (count_occurrences squares col))))))))
+  (spec solve
+    (params (n i64) (squares (ref (slice i64))) (m i64))
+    (returns (result i64))
+    (requires
+      (>= n 1)
+      (<= n 1000)
+      (== (len squares) m)
+      (>= m 1)
+      (<= m 1000)
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len squares))) (and (<= 1 (idx squares i)) (<= (idx squares i) n)))))
+    (ensures (correct_result n squares result))
+    (effects))
+  (spec count_of
+    (params (s (ref (slice i64))) (v i64))
+    (returns (c i64))
+    (ensures (== c (count_occurrences s v)) (and (<= 0 c) (<= c (len s))))
+    (effects))
+  (def count_of
+    (body
+      (let-mut c i64 0)
+      (let-mut i i64 (len s))
+      (assert (== (len (drop s i)) 0))
+      (assert (== (count_occurrences (drop s i) v) 0))
+      (while (> i 0)
+        (invariant (and (<= 0 i) (<= i (len s))))
+        (invariant (== c (count_occurrences (drop s i) v)))
+        (invariant (and (<= 0 c) (<= c (- (len s) i))))
+        (decreases i)
+        (set i (- i 1))
+        (assert (== (drop (drop s i) 1) (drop s (+ i 1))))
+        (assert (== (count_occurrences (drop s i) v) (+ (if (== (idx s i) v) 1 0) (count_occurrences (drop s (+ i 1)) v))))
+        (if (== (idx s i) v) (set c (+ c 1)) (block)))
+      (assert (== (drop s 0) s))
+      (return c)))
+  (def solve
+    (body
+      (let-mut best i64 0)
+      (ghost-let-mut wc int 0)
+      (let-mut col i64 1)
+      (while (<= col n)
+        (invariant (and (<= 1 col) (<= col (+ n 1))))
+        (invariant (and (<= 0 best) (<= best m)))
+        (invariant (forall ((c int)) (=> (and (<= 1 c) (< c col)) (<= best (count_occurrences squares c)))))
+        (invariant (=> (> col 1) (and (and (<= 1 wc) (< wc col)) (== best (count_occurrences squares wc)))))
+        (decreases (- (+ n 1) col))
+        (let ((k i64)) (call count_of squares col))
+        (if (or (== col 1) (< k best))
+          (block (set best k) (ghost-set wc col))
+          (block))
+        (set col (+ col 1)))
+      (assert (and (<= 1 wc) (<= wc n)))
+      (assert (correct_result n squares best))
+      (return best))))

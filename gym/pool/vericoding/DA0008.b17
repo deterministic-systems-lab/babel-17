@@ -1,0 +1,91 @@
+(module solve
+  (header
+    (purpose "Given an n by m multiplication table, whose element at row i and column j, counted from 1, is i * j, return the k-th smallest of its n * m elements.")
+    (invariants "The result is from 1 to n * m, count_less_or_equal_value(n, m, result) >= k, and the result is 1 or count_less_or_equal_value(n, m, result - 1) < k. count_less_or_equal_value(n, m, x), the number of the table's elements at most x, is 0 for x <= 0, n * m for x >= n * m, and otherwise count_less_value(n, m, x + 1): the sum, over rows i from 1 to n, of min(m, x / i), rounded down.")
+    (failures "None. The precondition has n from 1 to 998, m from 1 to 500000, and k from 1 to n * m."))
+  (ghost-fn count_less_value ((n int) (m int) (target int)) int
+    (requires (and (and (>= n 0) (>= m 1)) (>= target 1)))
+    (decreases n)
+    (body
+      (if (== n 0)
+        0
+        (+ (if (>= (if (> (/ (- target 1) n) m) m (/ (- target 1) n)) 1)
+               (if (> (/ (- target 1) n) m) m (/ (- target 1) n))
+               0)
+           (count_less_value (- n 1) m target)))))
+  (ghost-fn count_less_or_equal_value ((n int) (m int) (target int)) int
+    (requires (and (and (>= n 1) (>= m 1)) (>= target 0)))
+    (body
+      (if (<= target 0)
+        0
+        (if (>= target (* n m)) (* n m) (count_less_value n m (+ target 1))))))
+  (spec solve
+    (params (n i64) (m i64) (k i64))
+    (returns (result i64))
+    (requires (>= n 1) (<= n 998) (>= m 1) (<= m 500000) (>= k 1) (<= k (* n m)))
+    (ensures
+      (<= 1 result)
+      (<= result (* n m))
+      (>= (count_less_or_equal_value n m result) k)
+      (or (== result 1) (< (count_less_or_equal_value n m (- result 1)) k)))
+    (effects))
+  (spec count_le
+    (params (n i64) (m i64) (x i64))
+    (returns (c i64))
+    (requires (>= n 1) (<= n 998) (>= m 1) (<= m 500000) (>= x 0))
+    (ensures (== c (count_less_or_equal_value n m x)))
+    (effects))
+  (def count_le
+    (body
+      (assert (<= (* n m) (* 998 m)))
+      (if (<= x 0) (return 0) (block))
+      (if (>= x (* n m)) (return (* n m)) (block))
+      (let t i64 (+ x 1))
+      (let-mut acc i64 0)
+      (let-mut i i64 0)
+      (while (< i n)
+        (invariant (and (<= 0 i) (<= i n)))
+        (invariant (== acc (count_less_value i m t)))
+        (invariant (and (<= 0 acc) (<= acc (* i m))))
+        (decreases (- n i))
+        (let r i64 (+ i 1))
+        (let q i64 (/ (- t 1) r))
+        (let actual i64 (if (> q m) m q))
+        (let contrib i64 (if (>= actual 1) actual 0))
+        (assert (== (count_less_value r m t) (+ contrib (count_less_value i m t))))
+        (assert (== (* r m) (+ (* i m) m)))
+        (assert (<= (* r m) (* 998 m)))
+        (set acc (+ acc contrib))
+        (set i r))
+      (return acc)))
+  (def solve
+    (body
+      (assert (<= (* n m) (* 998 m)))
+      (let nm i64 (* n m))
+      (let-mut lo i64 1)
+      (let-mut hi i64 nm)
+      (while (< lo hi)
+        (invariant (and (<= 1 lo) (<= lo hi)))
+        (invariant (<= hi nm))
+        (invariant (< (count_less_or_equal_value n m (- lo 1)) k))
+        (invariant (>= (count_less_or_equal_value n m hi) k))
+        (decreases (- hi lo))
+        (let ((lo2 i64) (hi2 i64)) (call narrow n m k lo hi))
+        (set lo lo2)
+        (set hi hi2))
+      (return lo)))
+  (spec narrow
+    (params (n i64) (m i64) (k i64) (lo i64) (hi i64))
+    (returns (lo2 i64) (hi2 i64))
+    (requires (>= n 1) (<= n 998) (>= m 1) (<= m 500000) (<= 1 lo) (< lo hi)
+              (< (count_less_or_equal_value n m (- lo 1)) k)
+              (>= (count_less_or_equal_value n m hi) k))
+    (ensures (<= lo lo2) (<= lo2 hi2) (<= hi2 hi) (< (- hi2 lo2) (- hi lo))
+             (< (count_less_or_equal_value n m (- lo2 1)) k)
+             (>= (count_less_or_equal_value n m hi2) k))
+    (effects))
+  (def narrow
+    (body
+      (let mid i64 (+ lo (/ (- hi lo) 2)))
+      (let ((c i64)) (call count_le n m mid))
+      (if (< c k) (return (+ mid 1) hi) (return lo mid)))))

@@ -1,0 +1,52 @@
+(module solve
+  (header
+    (purpose "Given n hotels at strictly increasing integer coordinates hotels[0], ..., hotels[n - 1], and a distance d > 0, return the number of integer positions at which a new hotel would be exactly d from the nearest existing one.")
+    (invariants "The result is 2 plus sum_contributions(hotels, d, n - 1), which adds, for each pair of neighbouring hotels, 1 when their gap is exactly 2d, 2 when it is more, and 0 when it is less; so it is at least 2.")
+    (failures "None. The precondition keeps each gap between neighbouring hotels, and 2 plus each partial sum of contributions, in i64."))
+  (ghost-fn sum_contributions ((hotels (seq int)) (d int) (i int)) int
+    (requires (and (<= 0 i) (<= i (- (len hotels) 1))))
+    (requires (> d 0))
+    (requires (forall ((j int)) (=> (and (<= 0 j) (< j (- (len hotels) 1))) (< (idx hotels j) (idx hotels (+ j 1))))))
+    (decreases i)
+    (body
+      (if (== i 0)
+        0
+        (+ (if (== (- (idx hotels i) (idx hotels (- i 1))) (* 2 d))
+             1
+             (if (> (- (idx hotels i) (idx hotels (- i 1))) (* 2 d)) 2 0))
+           (sum_contributions hotels d (- i 1))))))
+  (ghost-fn correct_result ((n int) (d int) (hotels (seq int)) (result int)) bool
+    (requires (> n 0))
+    (requires (> d 0))
+    (requires (== (len hotels) n))
+    (requires (forall ((i int)) (=> (and (<= 0 i) (< i (- n 1))) (< (idx hotels i) (idx hotels (+ i 1))))))
+    (body (and (== result (+ 2 (sum_contributions hotels d (- n 1)))) (>= result 2))))
+  (spec solve
+    (params (hotels (ref (slice i64))) (n i64) (d i64))
+    (returns (result i64))
+    (requires
+      (== (len hotels) n)
+      (> n 0)
+      (> d 0)
+      (forall ((i int)) (=> (and (<= 0 i) (< i (- n 1))) (< (idx hotels i) (idx hotels (+ i 1)))))
+      (forall ((i int)) (=> (and (<= 1 i) (< i n)) (in_i64 (- (idx hotels i) (idx hotels (- i 1))))))
+      (forall ((i int)) (=> (and (<= 0 i) (< i n)) (in_i64 (+ 2 (sum_contributions hotels d i))))))
+    (ensures (correct_result n d hotels result))
+    (effects))
+  (def solve
+    (body
+      (let-mut r i64 2)
+      (let-mut i i64 1)
+      (while (< i n)
+        (invariant (and (<= 1 i) (<= i n)))
+        (invariant (== r (+ 2 (sum_contributions hotels d (- i 1)))))
+        (invariant (>= r 2))
+        (decreases (- n i))
+        (let gap i64 (- (idx hotels i) (idx hotels (- i 1))))
+        (assert (== (sum_contributions hotels d i)
+                    (+ (if (== gap (* 2 d)) 1 (if (> gap (* 2 d)) 2 0)) (sum_contributions hotels d (- i 1)))))
+        (if (== (- gap d) d)
+          (set r (+ r 1))
+          (if (> (- gap d) d) (set r (+ r 2)) (block)))
+        (set i (+ i 1)))
+      (return r))))

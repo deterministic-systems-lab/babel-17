@@ -1,0 +1,27 @@
+(module derivative
+  (header
+    (purpose "Given a polynomial's coefficients, where xs[i] is the coefficient of x^i, return its derivative's coefficients: [a0, a1, a2, ...] becomes [a1, 2 * a2, 3 * a3, ...].")
+    (invariants "The result is empty when xs has at most one coefficient. Otherwise it has len(xs) - 1 elements, and element j is (j + 1) * xs[j + 1].")
+    (failures "None. The precondition requires each (j + 1) * xs[j + 1] to fit in i64. Allocation failure aborts."))
+  (ghost-fn derivative_length ((xs (seq int))) int
+    (body (if (<= (len xs) 1) 0 (- (len xs) 1))))
+  (ghost-fn correct_derivative_coefficients ((xs (seq int)) (result (seq int))) bool
+    (body
+      (and (=> (<= (len xs) 1) (== result (seq-lit)))
+           (=> (> (len xs) 1)
+               (and (== (len result) (- (len xs) 1))
+                    (forall ((j int)) (=> (and (<= 0 j) (< j (len result))) (== (idx result j) (* (+ j 1) (idx xs (+ j 1)))))))))))
+  (spec derivative
+    (params (xs (ref (slice i64))))
+    (returns (result (vec i64)))
+    (requires
+      (forall ((j int)) (=> (and (<= 0 j) (< j (- (len xs) 1))) (in_i64 (* (+ j 1) (idx xs (+ j 1)))))))
+    (ensures
+      (correct_derivative_coefficients xs result)
+      (== (len result) (derivative_length xs)))
+    (effects alloc))
+  (def derivative
+    (body
+      (if (<= (len xs) 1) (return (vec-new)) (block))
+      (let r (vec i64) (seq-build (- (len xs) 1) (fn (j) (* (+ j 1) (idx xs (+ j 1))))))
+      (return r))))

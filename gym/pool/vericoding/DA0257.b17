@@ -1,0 +1,55 @@
+(module solve
+  (header
+    (purpose "Given n hamsters and k types of boxes, where a box of type i, from 1 to k, holds a[i - 1] hamsters, return a box type to buy boxes of, and how many, so that the boxes, each completely filled, transport as many hamsters as possible.")
+    (invariants "The box type is from 1 to k, the number of boxes is non-negative and equals n / a[box_type - 1], rounded down, and hamsters_transported(n, a[box_type - 1]) = a[box_type - 1] * (n / a[box_type - 1]) is at least hamsters_transported(n, a[i]) for every index i of a. Any box type that transports the most hamsters may be returned.")
+    (failures "None. The precondition has n >= 0, k >= 1 box types, and every capacity positive."))
+  (ghost-fn valid_input ((n int) (k int) (a (seq int))) bool
+    (body
+      (and (and (and (> k 0) (== (len a) k)) (forall ((i int)) (=> (and (<= 0 i) (< i k)) (> (idx a i) 0)))) (>= n 0))))
+  (ghost-fn hamsters_transported ((n int) (capacity int)) int
+    (requires (> capacity 0))
+    (body (* capacity (/ n capacity))))
+  (ghost-fn optimal_solution ((n int) (a (seq int)) (box_type int) (num_boxes int)) bool
+    (requires (valid_input n (len a) a))
+    (requires (and (<= 1 box_type) (<= box_type (len a))))
+    (body
+      (and (== num_boxes (/ n (idx a (- box_type 1))))
+           (forall ((i int))
+             (=> (and (<= 0 i) (< i (len a)))
+                 (>= (hamsters_transported n (idx a (- box_type 1))) (hamsters_transported n (idx a i))))))))
+  (spec solve
+    (params (n i64) (a (ref (slice i64))) (k i64))
+    (returns (box_type i64) (num_boxes i64))
+    (requires
+      (>= n 0)
+      (== (len a) k)
+      (> k 0)
+      (forall ((i int)) (=> (and (<= 0 i) (< i k)) (> (idx a i) 0))))
+    (ensures
+      (<= 1 box_type)
+      (<= box_type k)
+      (>= num_boxes 0)
+      (optimal_solution n a box_type num_boxes))
+    (effects))
+  (def solve
+    (body
+      (let-mut best i64 0)
+      (let-mut best_t i64 (- n (% n (idx a 0))))
+      (assert (== best_t (hamsters_transported n (idx a 0))))
+      (let-mut i i64 1)
+      (while (< i k)
+        (invariant (and (<= 1 i) (<= i k)))
+        (invariant (and (<= 0 best) (< best i)))
+        (invariant (== best_t (hamsters_transported n (idx a best))))
+        (invariant (forall ((j int))
+          (=> (and (<= 0 j) (< j i)) (>= (hamsters_transported n (idx a best)) (hamsters_transported n (idx a j))))))
+        (decreases (- k i))
+        (let t i64 (- n (% n (idx a i))))
+        (assert (== t (hamsters_transported n (idx a i))))
+        (if (> t best_t)
+          (block
+            (set best i)
+            (set best_t t))
+          (block))
+        (set i (+ i 1)))
+      (return (+ best 1) (/ n (idx a best))))))

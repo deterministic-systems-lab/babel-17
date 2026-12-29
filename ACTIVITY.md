@@ -4031,3 +4031,97 @@ Each of vericoding's APPS tasks names its problem in APPS's test set, which reco
 - **vericoding's paper** says an LLM translated the APPS problems to Dafny, and that the benchmark keeps "incomplete, inconsistent, or non-compilable" specs on purpose, since repairing a spec is part of the work. In its hand-checked sample, about 9% of specs were too weak and 15% poorly translated.
 - **Updated:** the roadmap's decisions waiting on `bubble_sort`, the contradicting specs and APPS 1797.
 - **Interfaces touched:** none.
+
+## 2026-12-15 · D127's third batch: 50 more of vericoding's tasks, and four set aside before, 48 in the pool
+
+The next 50 tasks in D127's order are ported, and four tasks earlier batches set aside are ported again. 44 of the 50 are added to `gym/pool/vericoding/`, and so are the four, each beside its Dafny source and with a reference def that verifies. All 48 enter under the secret: 42 to train on and 6 held out. 6 are set aside. The pool has 175 tasks from 185 ports: 157 to train on and 18 held out.
+
+- **Which tasks:** the 141st to the 205th in `--order`, less 15 that pose a problem the test set, the pool or an earlier task of the batch poses (rule 3). The 50 are 47 from APPS and 3 from HumanEval. Skipped:
+  - **6 for a test-set problem:**
+    - APPS 4301, each element's largest other element, APPS 2123, the greatest height, and APPS 263, whose answer includes the largest bench plus m: `max_element`;
+    - APPS 4594, the number of distinct diameters: `dedup_sorted`, whose length it is;
+    - APPS 2025, the most composite summands of n, and APPS 2422, n as a sum of 3s, 5s and 7s: `coin_change`.
+  - **7 for a pool problem:**
+    - APPS 4688, colourings with no two adjacent balls alike: APPS 475, which counts colourings with k changes;
+    - APPS 1805 and 736, each the least multiple at or above a bound: APPS 673;
+    - APPS 66, whose ties repeat every lcm(w, b): `lcm_int`;
+    - APPS 1409, a count of values below 6 − k: `count_less_than`;
+    - APPS 1028, which spreads n over m teams as APPS 1312 does;
+    - APPS 1212, the least sum of k adjacent planks: `maximum_subarray_sum`.
+  - **2 for a problem of the batch:** APPS 176, the multiples of k in [a, b], as APPS 4495, and APPS 1218, splitters, as APPS 4245's power strips.
+  - **Codex judged them on its own** and skipped 14, all of them mine. It took APPS 4301, where I'd skipped it. It stays skipped, since rule 3 leans toward skipping, so the batch reaches the 205th task.
+- **8 specs were weak and are strengthened under rule 1,** each from the intent shown:
+
+  | Port | Intent | What the spec now says too | Goals |
+  |---|---|---|---|
+  | APPS 785 | "Find the minimum possible area and corresponding dimensions" | no room with sides at least a and b and a smaller area holds 6n square meters | 209 |
+  | APPS 4701 | "Find the minimum possible final value after N operations" | some sequence of n operations ends at the result, and none ends lower | 155 |
+  | APPS 1134 | "find the minimum possible sum of d_i over all n days" | some marking the statement allows gives the result, and none gives less | 251 |
+  | APPS 656 | "Return minimum tire changes needed, or -1 if impossible" | where it isn't −1, some plan within k winter days changes tires that many times, and none changes fewer | 298 |
+  | APPS 56 | "Count the number of completely full glasses after t seconds" | the result is the full glasses of an exact simulation, each level's flow scaled by 2^i | 128 |
+  | APPS 2659 | "find the K smallest Snuke numbers" | each element is a Snuke number, and every Snuke number up to the last is in it | 614 |
+  | APPS 315 | "find the minimum additional walks needed" | the added walks are a greedy's, which raises each day after the first to k less the day before | 176 |
+  | APPS 1009 | "find the minimum box size s such that all cowbells can be packed into the k boxes" | the cowbells fit in k boxes of the result's size, at most two to a box, and not in boxes one smaller | 237 |
+
+  - **On 5 of them, vericoding's Dafny solution gives an answer the intent rules out:** APPS 785's 54 for n = 3 and a 1 by 1 room, where 18 fits; APPS 1134's 5 on the contest's example, where the answer is 6; APPS 656's 2 on two days below 0 with k = 2, where 1 change does; APPS 56's min(t, glasses); and APPS 1009's size for boxes of any number of cowbells.
+  - **APPS 1134's** preamble states its marks as a `ValidSolution` the source's `ensures` doesn't use. It leaves out the statement's mark made each day, which the port adds, and differs from the statement on 4,758 of the 5,913 inputs with n ≤ 7. The port's reference agrees with brute force on all 5,913.
+  - **APPS 2659's** "for all positive integers m > n" is unbounded. The port checks m up to 10n + 9, which is equivalent, as its porter argued: the step it rests on is proved, the equivalence argued.
+  - **APPS 315's** `ValidOutput` nests its later conjuncts inside its first `forall`, by Dafny's precedence, so for n = 1 the schedule was free. The port splits it into five `ensures`. "No schedule adds fewer walks", stated directly, can be decided by check 5 only for k ≤ 1, so the clause names the greedy, and a lemma in the module proves it the least.
+  - **APPS 1009's** reference proves its greedy formula against the packing both ways. Its porter checked it against exhaustive search on 3,000 cases, as APPS 56's did against exact fractions and the contest's examples.
+- **12 are bounded under rule 4,** each edge measured on the reference's checked run as check 5 runs it:
+
+  | Port | Measure | Edge | Bound | Steps at the bound |
+  |---|---|---|---|---|
+  | APPS 785 | n, worst with a = b = 1 | 4,411 | 4,000 | 18,030,641 |
+  | APPS 623 | each charge | 501, by call depth | 500 | 130,699 at depth 999 |
+  | APPS 1045 | n | about 5.1 × 10^15 | 10^15 | 11,629,572 |
+  | APPS 4701 | n, worst with k large | 16 | 15 | 9,819,143 |
+  | APPS 1849 | n | 743 | 700 | 17,738,645 |
+  | APPS 2659 | k | 21 | 15 | 1,112,958 |
+  | APPS 1065 | n, worst with M = D = n and k = 2 | 559 | 500 | 15,986,463 |
+  | APPS 1 | x | 43,378 | 40,000 | 18,398,825 |
+  | `skjkasdkd` | the largest element | 33,352 | 30,000 | 17,966,015 |
+  | APPS 48 | n, worst with m = 500,000 | 998, by call depth | 998 | 4,070,671, and its `ensures` 102,870 at depth 1,000 |
+  | APPS 4363 | k, worst with s near 1.87k | 375 | 350 | 17,398,181 |
+  | APPS 1623, ported again | n | 998, by call depth | 998 | 40,824, and its `ensures` 39,341 at depth 1,000 |
+
+  - **APPS 2659's** bound is below its edge because the reference's proof keeps its products in i64 only through the 15th Snuke number.
+  - **APPS 48's and 1623's** bounds replace looser ones in their sources, n ≤ 500,000 and a maximum that fits in i64.
+  - **APPS 1045's** check 4 took about 3 hours under the secret, as its property tests draw n up to 10^15 and most use their 1M steps. That's the question APPS 826 raised, though here check 4 finishes.
+- **The other 36 enter as their Dafny specs say,** with B17's forms and D60's ranges: `derivative`, `choose_num`, `skjkasdkd`, and APPS 2241, 4495, 291, 623, 600, 1045, 4466, 940, 4224, 2465, 619, 1020, 1849, 4245, 1211, 1290, 1065, 756, 1, 1655, 155, 1381, 726, 983, 2080, 510, 443, 4567, 1512, 4502, 48, 883 and 4363.
+  - **APPS 1211's** check 4 survivor that picks the last box type carrying the most hamsters, not the first, is allowed.
+- **Ported again, all four enter:**
+  - **APPS 864, 986 and 2202,** set aside in the first batch for a count before its vector, now take the vector first. Under made-up keys, check 5 keeps 409, 37 and 105 of 10,000 draws.
+  - **APPS 986's spec was weak** and is strengthened: its `ValidSolution` allows any cost from 0 to n, and vericoding's solution returns 0. The port adds that the cost is the least over every choice of book to remove, by a recursion over them. Its porter checked it against Codeforces 802A's examples.
+  - **APPS 2202's** `Sum`, `SplitScore` and `MaxSeq` aren't defined in its source. vericoding's solution's definitions agree with the statement and are kept.
+  - **APPS 1623's** Dafny spec calls `Power`, `SumWithDecreasingPowers` and `SumWithIncreasingPowers` without defining them. The second batch's port took vericoding's solution's definitions, whose increasing sum doubles across all n terms, and that's where its maximum of 30 on n = 4 and l = r = 2 came from. **So the second batch's entry was wrong to say the Dafny spec contradicts the statement.** The port now defines the increasing sum as its name and the statement say, rising from 1 and doubling up to 2^(r−1), then staying there. On the statement's examples it gives 5 7 and 5 31. The solution's decreasing sum agrees with the statement and is kept.
+- **Set aside, not added, all 6 from APPS:**
+  - **Three Dafny specs contradict their statements.** Their ports pass all six checks under made-up keys, but pose the wrong problems, so they join APPS 2486 in the decisions waiting.
+    - **APPS 461**, Codeforces 876A: its `MinDistance` is (n − 1)·min(a, b), which ignores the third path c. For n = 3, a = b = 10 and c = 1 it gives 20, where the answer is 11.
+    - **APPS 862:** its `ComputeC` divides a negative b by n, which Dafny rounds down. On the statement's sample [2, 3, 2, 0] it gives 4, where the answer is 3. Rounded toward zero, it agrees with brute force for n ≤ 4.
+    - **APPS 811:** its `TotalBurningHours` drops the a mod b burnt candles left over. For a = 3 and b = 2 it gives 4, where the answer is 5. It agrees with the contest's examples, but not on 30,904 of the 999,000 inputs its source admits.
+  - **Two Dafny specs take a modulus their statements don't state:**
+    - **APPS 1177**, AtCoder ABC 159 F, requires its count below 998,244,353, which rules out the statement's answer on 3,000 ones with S = 1, about 4.5 × 10^9. Its statement also reads two ways, as subsequences by index or by value: on [2, 1] with S = 3 the answers are 1 and 0. The contest problem counts index sets modulo 998,244,353. Its port fails check 4 too, with survivors that differ between the two readings.
+    - **APPS 1711**, Codeforces 1312D, gives its count modulo 998,244,353 in its spec and header but not its statement. The contest problem does. Its port passes all six checks under made-up keys, with m bounded by 800, and check 4 took about an hour.
+    - They join APPS 1797's question in the decisions waiting: whether a contest's statement may stand as the intent where vericoding's shortens it.
+  - **APPS 1661 fails check 5,** which keeps 14 of 25 inputs: it takes two vectors, with elements from 1 to 1,000.
+  - **Their ports are kept outside the repository,** and their Dafny sources aren't committed.
+- **Other deviations from the Dafny specs,** beyond B17's forms and D60's ranges:
+  - **Predicates written out,** as in the second batch. APPS 4224 and 2465 call theirs, which range no `i64`.
+  - **Functions the source calls but doesn't define,** defined as their intent and names say, and checked against vericoding's solution where it has one: `pow` in APPS 1849, `isqrt_helper` in APPS 2080, as a binary search, where there's no solution, `abs` and `tirednessForSteps` in APPS 600, `max` in APPS 940, `gcd` in APPS 2465, `countRecordsFromIndex` in APPS 1512, APPS 2202's three and APPS 1623's three.
+  - **APPS 4502's** `reverse_seq` is defined by its Dafny `ensures`, since its recursive body exhausted the prover.
+  - **Guard conjuncts a clause already implies,** so a checked run can bound a quantifier: in `choose_num` and APPS 864.
+  - **Narrower than the statement, as the source is:** APPS 443's spec fixes one distribution of the balloons where the statement allows any, and APPS 1020's excludes inputs the problem admits, such as w = h = 3 and k = 1.
+  - **APPS 1065's** Dafny model counts receipts differently from the problem, but its maximum equals the answer, by brute force for n < 70.
+  - **Renamed:** capitals in lower case, as APPS 1211's A and APPS 1009's L, and APPS 1065's M and D as `big_m` and `big_d`.
+- **Draws:** under made-up keys, nearly all of APPS 986's kept inputs have one request, every one of APPS 864's has the answer 0, 24 of APPS 1134's 25 are m = [0], APPS 4701's k is almost always above 2^15, so its answer is 2^n, and most of APPS 785's need no larger room. Under the secret, each keeps 25. These join the roadmap's item on draws.
+- **Mutants:** check 4 tried 5 mutants on APPS 48's reference and 4 on APPS 986's, since their work is in helpers whose bodies `mutants` doesn't reach, as with `lca`.
+- **Call depth:** check 5 runs the reference at call depth 5,000, `audit.DEPTH`, and decides its `ensures` at D59's 1,000. The agents held the run to 1,000 too, which puts APPS 623's bound one below its edge.
+- **How:** as for the second batch. `--pool` wrote the 54 sources, ten agents ported five each and one ported the four again, in their own worktrees, told not to read the secret. The brief now gives three of the second batch's ports as examples and says how to define a function the source calls but doesn't, checking any definition vericoding's solution gives against the intent. All 48 enter under the secret, as each agent's runs under made-up keys had them.
+- **Codex's reviews** (`gpt-5.6-sol`), told not to read the secret, found every added clause and every header faithful, with two exceptions:
+  - **APPS 1009's** D60 range requires every two cowbells' sizes to sum within i64, where the reference sums only pairs it packs. It's kept, as the earlier batches' were.
+  - **APPS 1849's** `pow` took B17's `%`, which truncates (D37), where Dafny's is Euclidean, so a negative base would differ. It now requires a base of at least 0, as its only call passes 10.
+- **vericoding's issues:** #13, #14 and #15 on its repository report APPS 1623's, 2486's and 1797's specs, from the 2026-12-04 entry. #13 says APPS 1623's Dafny spec leaves the sums undefined, and its Verus and Lean versions require the wrong maximum.
+- **Tests:** `gym/test_pool.py`, `gym/test_split.py` ("40 problems held out, 48 to train on") and `gym/test_harness.py` pass.
+- **Updated:** `gym/pool/vericoding/`, `gym/pool.jsonl`, `gym/pool.py`'s allowed survivors; the README's WP11 row; the roadmap's recent work, decisions waiting, critical path and Phase 2.
+- **Interfaces touched:** none.

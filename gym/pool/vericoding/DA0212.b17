@@ -1,0 +1,46 @@
+(module gild_cells
+  (header
+    (purpose "Given a plate of w by h cells, return the number of cells gilded by k concentric rings: ring 1 is the border of the whole w by h rectangle, ring 2 the border of the inner (w - 4) by (h - 4) rectangle, and so on, each ring being every cell on its rectangle's perimeter.")
+    (invariants "The result equals compute_sum(w, h, k), which is 0 for k = 0 and otherwise perimeter(w, h) + compute_sum(w - 4, h - 4, k - 1), where perimeter(w, h) = 2 * w + 2 * (h - 2).")
+    (failures "None. The precondition has w and h from 3 to 100, k at least 1 and at most (min(w, h) + 1) / 4, and w - 4 * k and h - 4 * k at least 3."))
+  (ghost-fn perimeter ((w int) (h int)) int
+    (requires (and (>= w 1) (>= h 1)))
+    (body (+ (* w 2) (* (- h 2) 2))))
+  (ghost-fn compute_sum ((w int) (h int) (k int)) int
+    (requires (and (and (>= w 3) (>= h 3)) (>= k 0)))
+    (requires (and (>= (- w (* 4 k)) 3) (>= (- h (* 4 k)) 3)))
+    (decreases k)
+    (body (if (== k 0) 0 (+ (perimeter w h) (compute_sum (- w 4) (- h 4) (- k 1))))))
+  (spec gild_cells
+    (params (w i64) (h i64) (k i64))
+    (returns (result i64))
+    (requires
+      (>= w 3)
+      (>= h 3)
+      (<= w 100)
+      (<= h 100)
+      (>= k 1)
+      (<= k (/ (+ (if (<= w h) w h) 1) 4))
+      (>= (- w (* 4 k)) 3)
+      (>= (- h (* 4 k)) 3))
+    (ensures (== result (compute_sum w h k)))
+    (effects))
+  (def gild_cells
+    (body
+      (let-mut sum i64 0)
+      (let-mut cw i64 w)
+      (let-mut ch i64 h)
+      (let-mut remaining i64 k)
+      (while (> remaining 0)
+        (invariant (and (<= 0 remaining) (<= remaining k)))
+        (invariant (== cw (- w (* 4 (- k remaining)))))
+        (invariant (== ch (- h (* 4 (- k remaining)))))
+        (invariant (and (>= cw 3) (>= ch 3)))
+        (invariant (and (<= 0 sum) (<= sum (* 400 (- k remaining)))))
+        (invariant (== (+ sum (compute_sum cw ch remaining)) (compute_sum w h k)))
+        (decreases remaining)
+        (set sum (+ sum (+ (* cw 2) (* (- ch 2) 2))))
+        (set cw (- cw 4))
+        (set ch (- ch 4))
+        (set remaining (- remaining 1)))
+      (return sum))))

@@ -1,0 +1,69 @@
+(module count_triples
+  (header
+    (purpose "Given integers k >= 0 and s from 0 to 3k, count the ordered triples (x, y, z) of integers, each from 0 to k, with x + y + z = s.")
+    (invariants "The result is non-negative and equals count_valid_triples(k, s): the sum, over z from 0 to k, of the number of y from 0 to k for which x = s - y - z is from 0 to k.")
+    (failures "None. The precondition bounds k by 350."))
+  (ghost-fn count_valid_triples ((k int) (s int)) int
+    (requires (>= k 0))
+    (body (count_valid_triples_helper k s 0)))
+  (ghost-fn count_valid_triples_helper ((k int) (s int) (z int)) int
+    (requires (>= k 0))
+    (requires (>= z 0))
+    (decreases (if (>= k z) (- (+ k 1) z) 0))
+    (body
+      (if (> z k)
+        0
+        (+ (count_valid_triples_for_z k s z) (count_valid_triples_helper k s (+ z 1))))))
+  (ghost-fn count_valid_triples_for_z ((k int) (s int) (z int)) int
+    (requires (>= k 0))
+    (requires (>= z 0))
+    (body (count_valid_triples_for_z_helper k s z 0)))
+  (ghost-fn count_valid_triples_for_z_helper ((k int) (s int) (z int) (y int)) int
+    (requires (>= k 0))
+    (requires (>= z 0))
+    (requires (>= y 0))
+    (decreases (if (>= k y) (- (+ k 1) y) 0))
+    (body
+      (if (> y k)
+        0
+        (+ (if (and (<= 0 (- (- s y) z)) (<= (- (- s y) z) k)) 1 0)
+           (count_valid_triples_for_z_helper k s z (+ y 1))))))
+  (spec count_triples
+    (params (k i64) (s i64))
+    (returns (count i64))
+    (requires (>= k 0) (<= k 350) (>= s 0) (<= s (* 3 k)))
+    (ensures
+      (== count (count_valid_triples k s))
+      (>= count 0))
+    (effects))
+  (def count_triples
+    (body
+      (let-mut c i64 0)
+      (let-mut z i64 0)
+      (assert (== (count_valid_triples k s) (count_valid_triples_helper k s 0)))
+      (while (<= z k)
+        (invariant (and (<= 0 z) (<= z (+ k 1))))
+        (invariant (== c (- (count_valid_triples k s) (count_valid_triples_helper k s z))))
+        (invariant (and (<= 0 c) (<= c (* z 1000))))
+        (decreases (- (+ k 1) z))
+        (let-mut zc i64 0)
+        (let-mut y i64 0)
+        (assert (== (count_valid_triples_for_z k s z) (count_valid_triples_for_z_helper k s z 0)))
+        (while (<= y k)
+          (invariant (and (<= 0 y) (<= y (+ k 1))))
+          (invariant (== zc (- (count_valid_triples_for_z k s z) (count_valid_triples_for_z_helper k s z y))))
+          (invariant (and (<= 0 zc) (<= zc y)))
+          (decreases (- (+ k 1) y))
+          (assert (== (count_valid_triples_for_z_helper k s z y)
+                      (+ (if (and (<= 0 (- (- s y) z)) (<= (- (- s y) z) k)) 1 0)
+                         (count_valid_triples_for_z_helper k s z (+ y 1)))))
+          (let x i64 (- (- s y) z))
+          (if (and (<= 0 x) (<= x k)) (set zc (+ zc 1)) (block))
+          (set y (+ y 1)))
+        (assert (== (count_valid_triples_for_z_helper k s z (+ k 1)) 0))
+        (assert (== (count_valid_triples_helper k s z)
+                    (+ (count_valid_triples_for_z k s z) (count_valid_triples_helper k s (+ z 1)))))
+        (set c (+ c zc))
+        (set z (+ z 1)))
+      (assert (== (count_valid_triples_helper k s (+ k 1)) 0))
+      (return c))))
