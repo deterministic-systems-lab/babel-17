@@ -73,6 +73,10 @@ REVIEWED = {
     "pool-dafny/algoveri/house_robber": {"ensures 1": SEQS, "ensures 2": SEQS},
     "pool-dafny/algoveri/jump_game": {"ensures 0": SEQS},
     "pool-dafny/algoveri/knapsack_01": {"ensures 1": SEQS, "ensures 2": SEQS},
+    "pool-dafny/algoveri/longest_common_subsequence": {"ensures 0": "compiled, lcs_spec recurses twice, on different "
+                                                               "arguments, and takes over 2 s on long draws; "
+                                                               "it reads as the port's clause"},
+    "pool-dafny/algoveri/longest_increasing_subsequence": {"ensures 1": SEQS, "ensures 2": SEQS},
     "pool-dafny/vericoding/DA0000": {"ensures 0": "compiled, valid_result checks every y up to x, over 2 s for x near 40000; "
                                                   "it reads as the port's clause"},
     "pool-dafny/vericoding/DA0013": {"ensures 2": "Dafny finds no bound for i in an exists where j - i equals the result; "
