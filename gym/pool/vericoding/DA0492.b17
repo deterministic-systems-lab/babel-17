@@ -1,0 +1,46 @@
+(module solve
+  (header
+    (purpose "Given a sequence b of n - 1 non-negative integers, return the maximum possible sum of an integer sequence A of length n with b[i] >= max(A[i], A[i + 1]) for each i from 0 to n - 2.")
+    (invariants "When n is 2 the result is 2 * b[0], and otherwise b[0] + b[n - 2] + sum_mins(b, n - 2), where sum_mins(b, k) is the sum of min(b[i - 1], b[i]) for i from 1 to k.")
+    (failures "None. The precondition requires n = |b| + 1 >= 2, each b[i] >= 0, and b[0] + b[n - 2] + sum_mins(b, k) to fit in i64 for each k from 0 to n - 2."))
+  (ghost-fn valid_input ((n int) (b (seq int))) bool
+    (body
+      (and (and (>= n 2) (== (len b) (- n 1)))
+           (forall ((i int)) (=> (and (<= 0 i) (< i (len b))) (>= (idx b i) 0))))))
+  (ghost-fn min ((a int) (b int)) int
+    (body (if (<= a b) a b)))
+  (ghost-fn sum_mins ((b (seq int)) (k int)) int
+    (requires (<= 0 k))
+    (requires (< k (len b)))
+    (decreases k)
+    (body (if (<= k 0) 0 (+ (min (idx b (- k 1)) (idx b k)) (sum_mins b (- k 1))))))
+  (ghost-fn correct_result ((n int) (b (seq int)) (result int)) bool
+    (requires (valid_input n b))
+    (body
+      (if (== n 2)
+        (== result (* 2 (idx b 0)))
+        (== result (+ (+ (idx b 0) (idx b (- n 2))) (sum_mins b (- n 2)))))))
+  (spec solve
+    (params (b (ref (slice i64))) (n i64))
+    (returns (result i64))
+    (requires
+      (== n (+ (len b) 1))
+      (>= n 2)
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len b))) (>= (idx b i) 0)))
+      (forall ((k int)) (=> (and (<= 0 k) (<= k (- n 2))) (in_i64 (+ (+ (idx b 0) (idx b (- n 2))) (sum_mins b k))))))
+    (ensures (correct_result n b result))
+    (effects))
+  (def solve
+    (body
+      (assert (in_i64 (+ (+ (idx b 0) (idx b (- n 2))) (sum_mins b 0))))
+      (if (== n 2) (return (* 2 (idx b 0))) (block))
+      (let-mut s i64 (+ (idx b 0) (idx b (- n 2))))
+      (let-mut k i64 0)
+      (while (< k (- n 2))
+        (invariant (and (<= 0 k) (<= k (- n 2))))
+        (invariant (== s (+ (+ (idx b 0) (idx b (- n 2))) (sum_mins b k))))
+        (decreases (- (- n 2) k))
+        (assert (in_i64 (+ (+ (idx b 0) (idx b (- n 2))) (sum_mins b (+ k 1)))))
+        (set s (+ s (if (<= (idx b k) (idx b (+ k 1))) (idx b k) (idx b (+ k 1)))))
+        (set k (+ k 1)))
+      (return s))))

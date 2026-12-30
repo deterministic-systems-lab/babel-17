@@ -1,0 +1,24 @@
+(module solve
+  (header
+    (purpose "Given a round building with n entrances numbered 1 to n in a circle, start at entrance a and walk b entrances, b from -100 to 100: forward, in increasing order, when b is positive, backward when b is negative, and nowhere when b is 0. Return the entrance where the walk ends.")
+    (invariants "The result is from 1 to n and equals final_entrance(n, a, b): ((a - 1 + b) mod n) + 1, where mod gives the remainder from 0 to n - 1.")
+    (failures "None. The precondition keeps a - 1 + b in i64."))
+  (ghost-fn valid_input ((n int) (a int) (b int)) bool
+    (body (and (and (>= n 1) (and (<= 1 a) (<= a n))) (and (<= -100 b) (<= b 100)))))
+  (ghost-fn final_entrance ((n int) (a int) (b int)) int
+    (requires (valid_input n a b))
+    (body (+ (% (+ (% (+ (- a 1) b) n) n) n) 1)))
+  (ghost-fn valid_output ((result int) (n int)) bool
+    (body (and (<= 1 result) (<= result n))))
+  (spec solve
+    (params (n i64) (a i64) (b i64))
+    (returns (result i64))
+    (requires (>= n 1) (<= 1 a) (<= a n) (<= -100 b) (<= b 100) (in_i64 (+ (- a 1) b)))
+    (ensures
+      (valid_output result n)
+      (== result (final_entrance n a b)))
+    (effects))
+  (def solve
+    (body
+      (let r i64 (% (+ (- a 1) b) n))
+      (if (< r 0) (return (+ (+ r n) 1)) (return (+ r 1))))))

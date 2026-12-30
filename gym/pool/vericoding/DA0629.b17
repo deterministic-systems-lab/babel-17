@@ -1,0 +1,31 @@
+(module solve
+  (header
+    (purpose "Given n test cases, from 1 to 100, of which m, from 1 to min(n, 5), are hard cases that take 1900 ms and pass with probability 1/2 each and the other n - m are easy cases that take 100 ms and always pass, return the expected total execution time, in ms, of submitting the code again and again until one submission passes every case.")
+    (invariants "The result equals expected_time(n, m), which is (1900m + 100(n - m)) * power(2, m), with power(2, m) = 2^m.")
+    (failures "None. The precondition keeps n from 1 to 100 and m from 1 to min(n, 5), so the result is at most 608000."))
+  (ghost-fn power ((base int) (exp int)) int
+    (requires (>= exp 0))
+    (decreases exp)
+    (body (if (== exp 0) 1 (* base (power base (- exp 1))))))
+  (ghost-fn expected_time ((n int) (m int)) int
+    (requires (and (and (<= 1 n) (<= n 100)) (and (and (<= 1 m) (<= m n)) (<= m 5))))
+    (body (* (+ (* 1900 m) (* 100 (- n m))) (power 2 m))))
+  (spec solve
+    (params (n i64) (m i64))
+    (returns (result i64))
+    (requires (<= 1 n) (<= n 100) (<= 1 m) (<= m n) (<= m 5))
+    (ensures (== result (expected_time n m)))
+    (effects))
+  (def solve
+    (body
+      (let-mut p i64 1)
+      (let-mut i i64 0)
+      (while (< i m)
+        (invariant (and (<= 0 i) (<= i m)))
+        (invariant (== p (power 2 i)))
+        (invariant (and (<= 1 p) (<= p 32)))
+        (decreases (- m i))
+        (assert (== (power 2 (+ i 1)) (* 2 (power 2 i))))
+        (set p (* p 2))
+        (set i (+ i 1)))
+      (return (* (+ (* 1900 m) (* 100 (- n m))) p)))))

@@ -1,0 +1,89 @@
+(module find_optimal_t
+  (header
+    (purpose "Given n sticks with lengths from 1 to 100, change some lengths, each change costing the absolute difference between the old and the new length, so that every final length is within 1 of some positive integer t, at the least total cost. Return such a t, from 1 to 99, and that least cost.")
+    (invariants "t is from 1 to 99 and min_cost = cost_for_t(sticks, t), the sum over the sticks of max(0, |t - length| - 1). min_cost is non-negative and at most cost_for_t(sticks, u) for every u from 1 to 99.")
+    (failures "None. The precondition keeps n from 1 to 1000 and each length from 1 to 100."))
+  (ghost-fn abs ((x int)) int
+    (body (if (>= x 0) x (neg x))))
+  (ghost-fn max ((a int) (b int)) int
+    (body (if (>= a b) a b)))
+  (ghost-fn sum_costs ((sticks (seq int)) (t int) (index int)) int
+    (requires (forall ((i int)) (=> (and (<= 0 i) (< i (len sticks))) (and (<= 1 (idx sticks i)) (<= (idx sticks i) 100)))))
+    (requires (and (<= 1 t) (<= t 99)))
+    (requires (and (<= 0 index) (<= index (len sticks))))
+    (decreases (- (len sticks) index))
+    (body
+      (if (== index (len sticks))
+        0
+        (+ (max 0 (- (abs (- t (idx sticks index))) 1)) (sum_costs sticks t (+ index 1))))))
+  (ghost-fn cost_for_t ((sticks (seq int)) (t int)) int
+    (requires (forall ((i int)) (=> (and (<= 0 i) (< i (len sticks))) (and (<= 1 (idx sticks i)) (<= (idx sticks i) 100)))))
+    (requires (and (<= 1 t) (<= t 99)))
+    (body (sum_costs sticks t 0)))
+  (ghost-fn is_optimal_t ((sticks (seq int)) (t int)) bool
+    (requires (forall ((i int)) (=> (and (<= 0 i) (< i (len sticks))) (and (<= 1 (idx sticks i)) (<= (idx sticks i) 100)))))
+    (requires (and (<= 1 t) (<= t 99)))
+    (body
+      (forall ((other_t int))
+        (=> (and (<= 1 other_t) (<= other_t 99)) (<= (cost_for_t sticks t) (cost_for_t sticks other_t))))))
+  (spec find_optimal_t
+    (params (sticks (ref (slice i64))) (n i64))
+    (returns (t i64) (min_cost i64))
+    (requires
+      (== (len sticks) n)
+      (<= 1 n)
+      (<= n 1000)
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len sticks))) (and (<= 1 (idx sticks i)) (<= (idx sticks i) 100)))))
+    (ensures
+      (<= 1 t)
+      (<= t 99)
+      (>= min_cost 0)
+      (== min_cost (cost_for_t sticks t))
+      (is_optimal_t sticks t))
+    (effects))
+  (spec cost
+    (params (sticks (ref (slice i64))) (t i64))
+    (returns (c i64))
+    (requires
+      (<= (len sticks) 1000)
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len sticks))) (and (<= 1 (idx sticks i)) (<= (idx sticks i) 100))))
+      (<= 1 t)
+      (<= t 99))
+    (ensures
+      (== c (cost_for_t sticks t))
+      (>= c 0))
+    (effects))
+  (def cost
+    (body
+      (let-mut c i64 0)
+      (let-mut i i64 (len sticks))
+      (while (> i 0)
+        (invariant (and (<= 0 i) (<= i (len sticks))))
+        (invariant (== c (sum_costs sticks t i)))
+        (invariant (and (<= 0 c) (<= c (* 98 (- (len sticks) i)))))
+        (decreases i)
+        (set i (- i 1))
+        (let s i64 (idx sticks i))
+        (let d i64 (if (>= t s) (- t s) (- s t)))
+        (if (> d 1) (set c (+ c (- d 1))) (block)))
+      (return c)))
+  (def find_optimal_t
+    (body
+      (let ((c1 i64)) (call cost sticks 1))
+      (let-mut best i64 1)
+      (let-mut best_cost i64 c1)
+      (let-mut u i64 2)
+      (while (<= u 99)
+        (invariant (and (<= 2 u) (<= u 100)))
+        (invariant (and (<= 1 best) (<= best 99)))
+        (invariant (and (== best_cost (cost_for_t sticks best)) (>= best_cost 0)))
+        (invariant (forall ((o int)) (=> (and (<= 1 o) (< o u)) (<= (cost_for_t sticks best) (cost_for_t sticks o)))))
+        (decreases (- 100 u))
+        (let ((cu i64)) (call cost sticks u))
+        (if (< cu best_cost)
+          (block
+            (set best u)
+            (set best_cost cu))
+          (block))
+        (set u (+ u 1)))
+      (return best best_cost))))

@@ -1,0 +1,27 @@
+(module array_sum
+  (header
+    (purpose "Return the element-wise sum of two integer arrays of the same length: a new array whose element i is a[i] + b[i].")
+    (invariants "result has the same length as a, and each element i of result is a[i] + b[i].")
+    (failures "None. The precondition requires a and b to have the same length and each a[i] + b[i] to fit in i64. Allocation failure aborts."))
+  (spec array_sum
+    (params (a (ref (slice i64))) (b (ref (slice i64))))
+    (returns (result (vec i64)))
+    (requires
+      (== (len a) (len b))
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len a))) (in_i64 (+ (idx a i) (idx b i))))))
+    (ensures
+      (== (len result) (len a))
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len a))) (== (idx result i) (+ (idx a i) (idx b i))))))
+    (effects alloc))
+  (def array_sum
+    (body
+      (let-mut r (vec i64) (vec-new))
+      (let-mut i i64 0)
+      (while (< i (len a))
+        (invariant (and (<= 0 i) (<= i (len a))))
+        (invariant (== (len r) i))
+        (invariant (forall ((j int)) (=> (and (<= 0 j) (< j i)) (== (idx r j) (+ (idx a j) (idx b j))))))
+        (decreases (- (len a) i))
+        (push r (+ (idx a i) (idx b i)))
+        (set i (+ i 1)))
+      (return r))))

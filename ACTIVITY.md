@@ -4180,3 +4180,89 @@ The next 50 tasks in D127's order are ported, and four tasks earlier batches set
 - **Fixed:** `violations()` reads block comments as Dafny does: they nest, and inside one only `/*` and `*/` count. `gym/test_harness.py` checks that case and two more.
 - **Recorded runs:** on all 1,149 Dafny replies recorded, the check gives the same verdict as before, and none of the 743 that verified has `assume`, `axiom` or a nested block comment. So no recorded verdict rested on the hole.
 - **Interfaces touched:** none.
+
+## 2026-12-29 · D127's fourth batch: 50 more of vericoding's tasks, 44 in the pool
+
+The next 50 tasks in D127's order are ported. 44 are added to `gym/pool/vericoding/`, each beside its Dafny source and with a reference def that verifies. All 44 enter under the secret: 41 to train on and 3 held out. 6 are set aside. The pool has 219 tasks from 229 ports: 198 to train on and 21 held out.
+
+- **Which tasks:** the 206th to the 289th in `--order`, less 34 that pose a problem the test set, the pool, a task set aside earlier or an earlier task of the batch poses (rule 3). The 50 are 44 from APPS, 5 from Verina and 1 from HumanEval. Most of them are short: vericoding's models solved these tasks more often, and many APPS ones are a formula over a few integers. Skipped:
+  - **7 for a test-set problem:**
+    - `IsSorted`: `is_sorted`;
+    - `MinOfThree`, and APPS 4690, the larger of two areas: `min_index` and `max_element`;
+    - `sum_to_n`, HumanEval/60: `sum`;
+    - APPS 449, the fewest bills, and APPS 847, the fewest cards making up a sum: `coin_change`;
+    - APPS 949, the gcd of a range of integers: `gcd`.
+  - **20 for a pool problem:**
+    - APPS 807, the best single trade between adjacent days less a fee: `DD0462`'s best trade;
+    - APPS 895, the most students within a window: APPS 2086's;
+    - `CubeElements`: `double_array_elements`, another operation on each element;
+    - `MaxSubarraySumDivisibleByK`: `maximum_subarray_sum`;
+    - `HasOnlyOneDistinctElement`: `DD0463`'s all-pairs comparison;
+    - `swap`: `DD0424`;
+    - `FindProduct`, the first even element times the first odd: `first_even_odd_difference`;
+    - `cube_root`, HumanEval/77: `is_cube`;
+    - `is_prime`, HumanEval/31: `trial_division_naive`;
+    - HumanEval/84, whose Dafny spec is the bit count, and APPS 709, the bacteria: `counting_bits`;
+    - HumanEval/121, odd elements at even positions: `add`'s even elements at odd ones;
+    - APPS 4180, the change from the next multiple of 1,000: APPS 673's least multiple above;
+    - APPS 76, the cheaper of building up or demolishing down to a multiple: APPS 673's too, by my judgment, where Codex took it;
+    - APPS 271, rounding to the nearest 10: APPS 181's rounding;
+    - APPS 11, the most chocolates from tiles divisible by a or b, whose counts of multiples and lcm are `lcm_int`'s and APPS 4495's, by my judgment, where Codex took it;
+    - APPS 4258, B biscuits for each multiple of A up to T: APPS 4495's count of multiples;
+    - APPS 4308, the spread of an even split: APPS 1312;
+    - APPS 4413, whether two skills differ by 1: `has_close_elements`;
+    - APPS 1940, rounding each group up to whole pockets: APPS 1381.
+  - **2 for a task set aside earlier:** APPS 4305, attacks of one strength: APPS 2377; APPS 1003, socks bought every m days: APPS 811's candles.
+  - **5 for a task of the batch:** `ArrayProduct` and `ElementWiseModulo`: `array_sum`; APPS 4603, the cheaper of two tickets per mode: APPS 1634; APPS 4721, whose answer is APPS 4465's (a − 1)(b − 1), and APPS 4231, whose (H − h)(W − w) generalizes it.
+  - **Codex judged them on its own.** Through position 274, where I had judged them too, we agreed on 16 skips, it skipped 9 that I took, and I skipped 3 that it took, one of which, HumanEval/84, it flagged itself. Past 274, 6 more are skipped: APPS 4690 by me, and 5 by Codex. Where we differed both skips stand, since rule 3 leans toward skipping, so the batch reaches the 289th task.
+- **4 specs were weak and are strengthened under rule 1,** each from the intent shown:
+
+  | Port | Intent | What the spec now says too | Goals |
+  |---|---|---|---|
+  | APPS 2220 | "use emotes m times total to maximize happiness" | the result is the source preamble's `MaxHappiness`, which its spec defined but didn't use | 215 |
+  | APPS 4446 | "Find maximum points achievable" | some plan within k skips gains the result's points, and none gains more | 393 |
+  | APPS 4392 | "determine if the array can be sorted in non-decreasing order using only adjacent swaps at the allowed positions" | the result says whether, at each position that can't be swapped, every element at or left of it is at most every element right of it | 134 |
+  | `count_sum_divisible_by` | "counts all the number that is smaller than n whose sum of digits is divisible by d" | the result is that count, over 0 to n − 1 | 44 |
+
+  - **On 2 of them, vericoding's Dafny solution gives an answer the intent rules out:** APPS 4392's returns whether the array is already sorted, and `count_sum_divisible_by`'s counts 1 to n, so on n = 10 and d = 3 it gives 3, not 4. Verina's Lean version of the task counts from 0, as the port does.
+  - **APPS 2220's** source spec said only `result >= 0`. The porter argued `MaxHappiness` optimal: in any k + 1 uses in a row, at most k are of the best emote.
+  - **APPS 4446's** plan is a `seq` of booleans, which check 5 searches (D126). Each monster's skips come from the source's preamble. The reference is greedy, and its porter checked it on Codeforces 1296D's three examples.
+  - **APPS 4392's** criterion is checked against a search of every arrangement the allowed swaps reach, on 20,000 arrays of up to 7 elements. Check 5 can't decide an `exists` over swap sequences, so the clause states the criterion.
+- **4 of those added are bounded under rule 4,** each edge measured on the reference's checked run as check 5 runs it:
+
+  | Port | Measure | Edge | Bound | Steps at the bound |
+  |---|---|---|---|---|
+  | `count_sum_divisible_by` | n, worst with d = 1 | 998, by call depth | 998 | 231,807, and its `ensures` 52,918 at depth 1,000 |
+  | APPS 858 | n, worst when even | 666,635 | 600,000 | 18,000,928 |
+  | APPS 4160 | x | 1,176,428, by call depth | 1,000,000 | 71,827, and its `ensures` 24,612 at depth 984 |
+  | `largest_divisor` | n, worst at a prime | 259,750 | 100,000 | 7,699,223 at 99,991 |
+
+  - **APPS 858's** edge and steps are Codex's, measured again here. Its porter had 666,649 and 18,000,502.
+  - **`largest_divisor`'s** bound equals `trial_division_naive`'s, though its loop searches down from n − 1. A reply whose loop invariant is a quantifier costs about 6.5n² steps at a prime n, with its edge near 1,750, so on most draws under this bound it would run out and keep 0.80. That joins the decisions waiting.
+- **The other 40 enter as their Dafny specs say,** with B17's forms and D60's ranges: `contains_consecutive_numbers`, `array_sum`, `remove_front`, `largest_divisor`, and APPS 909, 2044, 1586, 189, 682, 1486, 194, 106, 4418, 4294, 1788, 4340, 4215, 4465, 4692, 4607, 4724, 216, 4705, 4534, 1922, 4211, 157, 566, 4327, 4545, 4571, 4711, 433, 87, 4697, 4160, 2183, 2167, 858 and 2015.
+  - **APPS 189's** check 4 survivor that picks the last t of the least cost, not the first, is allowed. Its source's t ≤ 99 rules out some answers the statement allows, such as t = 101 for one stick of 100, but never all of them, so it's kept, as APPS 443's narrower source was.
+- **Set aside, not added:**
+  - **APPS 217's Dafny spec contradicts its statement,** Codeforces 864C. For k > 1 it calls the trip impossible when b < 2a − f, so on the contest's first example it forces −1 where the answer is 4. On (10, 14, 8, 3) it forbids −1, though the bus can't make the trip. It joins APPS 2486, 461, 862 and 811.
+  - **APPS 533's Dafny spec has no answer on some inputs it admits:** for n > a1·k1 + a2·k2, its least count exceeds a1 + a2, which bounds its greatest. The port added the contest's own constraint, which follows from the statement, since a player sent off gets no more cards. Codex's review judged that a repair of the source, which the decision on contradicting specs is to settle, so the task waits with those.
+  - **APPS 4188's statement leaves out its 16 facts,** so the truth table comes only from its Dafny spec. It joins APPS 1797's question.
+  - **APPS 470 and 1634 fail check 5,** which keeps 9 and 0 of 25 inputs. APPS 470 takes exactly five positive cards whose sums fit in i64, and APPS 1634 exactly four costs and two vectors with elements up to 1,000. Taking separate `i64`s for APPS 470's five cards would fix it, but changes the signature. APPS 1634's two vectors of rides would still be narrow: with separate costs, one ordering kept 22 of 25 under a made-up key. vericoding's solution to APPS 470 returns 0 on every input.
+  - **`multiply`, on review:** `mutants` swaps no `*`, `/` or `%`, so written as `(return (* a b))` its reference has no mutant and fails check 4. Its porter wrote the result in two steps, which passes check 4 with three mutants without testing the spec, as the rotations' review found, so it's set aside with them.
+  - **Their ports are kept outside the repository,** and their Dafny sources, committed with the batch's, are removed.
+- **Other deviations from the Dafny specs,** beyond B17's forms and D60's ranges:
+  - **Functions the source calls but doesn't define,** defined as their intent and names say: `sum_mins` and `min` in APPS 4211, `max` in APPS 4215 and `min` in APPS 157. vericoding's solution defines APPS 4211's `sum_mins` one term short, so on b = [1, 1] it gives 2 where the answer is 3.
+  - **A clause that restates the `requires`,** which check 2 judges trivial, is dropped: in `remove_front` and APPS 1486.
+  - **APPS 4418's** posed ghost-fn guards its index, since Dafny proved its sequence's length by a function `ensures`, which B17's ghost-fns don't have. The sequence always has 7 elements, so the meaning is the same.
+  - **APPS 106's** statement doesn't say an entrance is left only from its first floor. Its Dafny spec does, and so does Codeforces 649B, and the header says so.
+  - **APPS 4607's** source admits days that don't exist, such as 2-30, and the header now says how they count.
+  - **Three D60 ranges** state a whole running sum rather than each step's terms, in APPS 194, 216 and 4211. They admit exactly the inputs whose steps fit, as APPS 2202's suffix sums do, and are kept.
+- **Draws:** APPS 194's elements must be 1 or 2, and of 100 generator seeds 41 keep 25 inputs. APPS 2220 keeps 20 to 34 of 10,000 draws over the seeds its porter tried. Under the secret both keep 25. D88 almost never draws APPS 4418's values 15, 16, 23 or 42, and no kept input under made-up keys had one, so its answer on each was n. APPS 2183 has 6 distinct inputs. These join the roadmap's item on draws.
+- **How:** as for the third batch. `--pool` wrote the 50 sources, and ten agents ported five each, in their own worktrees, told not to read the secret, each with its own scratch directory. The brief now gives four of the third batch's ports as examples, and says that a D60 range covers only what the computation produces, that a statement leaving out what its spec states is reported, and that a long run is over only when its exit status is in. Batch 3's scratch files had been deleted by the system's cleaning of temporary files, so the brief was recovered from an agent's transcript. All 44 enter under the secret, as each agent's runs under made-up keys had them, APPS 189 once its survivor was allowed.
+- **Codex's review** (`gpt-6.3-astra`), told not to read the secret, found no added clause wrong. Of its 13 points:
+  - **APPS 533's** added `requires`, set aside above;
+  - **APPS 858's** edge, corrected above;
+  - **seven headers** that said less or other than their spec: APPS 106, 433, 2044, 2220 and 4446 left out a `requires`, APPS 4534 stated Pascal's rule for every element, and APPS 4607 assumed every date exists. Each is corrected. A header doesn't enter the spec's hash, so the checks' records stand, and all seven still verify;
+  - **APPS 189's** t ≤ 99 and the three running-sum ranges, kept as above.
+- **Codex's fact-check** of this entry, the README and the roadmap against the records found 13 problems, all fixed. Among them: the rule-3 agreement counts, which the records give through position 274 only; APPS 4392's criterion, which includes the element at the position that can't be swapped; `multiply`'s two-step reference, which passes check 4; separate `i64`s, which wouldn't fix APPS 1634; `trial_division_naive`'s loop, which isn't `largest_divisor`'s; and D88's draws, which can give APPS 4418's values, though no kept input had one. The draws' counts and several porters' run histories rest on their reports.
+- **Tests:** `gym/test_pool.py`, `gym/test_split.py` ("40 problems held out, 48 to train on") and `gym/test_harness.py` pass.
+- **Updated:** `gym/pool/vericoding/`, `gym/pool.jsonl`, `gym/pool.py`'s allowed survivors; the README's WP11 row and status; the roadmap's recent work, decisions waiting, critical path and Phase 2.
+- **Interfaces touched:** none.

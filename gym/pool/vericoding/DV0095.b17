@@ -1,0 +1,25 @@
+(module contains_consecutive_numbers
+  (header
+    (purpose "Decide whether a list of integers, possibly empty, has an element that, increased by one, equals the element after it.")
+    (invariants "The result is true exactly when a[i] + 1 = a[i + 1] for some i with 0 <= i < len(a) - 1.")
+    (failures "None."))
+  (spec contains_consecutive_numbers
+    (params (a (ref (slice i64))))
+    (returns (result bool))
+    (ensures (== result (exists ((i int)) (and (and (<= 0 i) (< i (- (len a) 1))) (== (+ (idx a i) 1) (idx a (+ i 1)))))))
+    (effects))
+  (def contains_consecutive_numbers
+    (body
+      (let n i64 (len a))
+      (let-mut i i64 0)
+      (while (< i (- n 1))
+        (invariant (and (<= 0 i) (or (== i 0) (< i n))))
+        (invariant (forall ((j int)) (=> (and (<= 0 j) (< j i)) (!= (+ (idx a j) 1) (idx a (+ j 1))))))
+        (decreases (- n i))
+        (if (and (< (idx a i) (idx a (+ i 1))) (== (idx a i) (- (idx a (+ i 1)) 1)))
+          (block
+            (assert (== (+ (idx a i) 1) (idx a (+ i 1))))
+            (return true))
+          (block))
+        (set i (+ i 1)))
+      (return false))))

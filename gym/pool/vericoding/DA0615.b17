@@ -1,0 +1,18 @@
+(module calculate_black_squares
+  (header
+    (purpose "Given an n-by-n grid of n * n squares, n from 1 to 100, of which a, from 0 to n * n, are painted white, return how many squares are painted black.")
+    (invariants "The result equals black_squares(n, a), which is n * n - a, and is non-negative.")
+    (failures "None."))
+  (ghost-fn black_squares ((n int) (a int)) int
+    (requires (and (and (<= 1 n) (<= n 100)) (and (<= 0 a) (<= a (* n n)))))
+    (body (- (* n n) a)))
+  (spec calculate_black_squares
+    (params (n i64) (a i64))
+    (returns (black_count i64))
+    (requires (<= 1 n) (<= n 100) (<= 0 a) (<= a (* n n)))
+    (ensures
+      (== black_count (black_squares n a))
+      (>= black_count 0))
+    (effects))
+  (def calculate_black_squares
+    (body (return (- (* n n) a)))))

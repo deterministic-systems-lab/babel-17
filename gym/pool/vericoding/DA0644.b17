@@ -1,0 +1,19 @@
+(module solve
+  (header
+    (purpose "Given a month a from 1 to 12 and a day b from 1 to 31, count the Takahashi dates of 2018, those whose month and day numbers are equal, such as 1-1 or 2-2, that come no later than month a, day b, in order of month and then day. A day past its month's end, such as 2-30, counts as that month's.")
+    (invariants "The result equals takahashi_count(a, b): a - 1 when a > b, and a otherwise.")
+    (failures "None."))
+  (ghost-fn takahashi_count ((a int) (b int)) int
+    (requires (and (and (<= 1 a) (<= a 12)) (and (<= 1 b) (<= b 31))))
+    (body (if (> a b) (- a 1) a)))
+  (spec solve
+    (params (a i64) (b i64))
+    (returns (result i64))
+    (requires (<= 1 a) (<= a 12) (<= 1 b) (<= b 31))
+    (ensures
+      (== result (takahashi_count a b))
+      (=> (> a b) (== result (- a 1)))
+      (=> (<= a b) (== result a)))
+    (effects))
+  (def solve
+    (body (return (if (> a b) (- a 1) a)))))

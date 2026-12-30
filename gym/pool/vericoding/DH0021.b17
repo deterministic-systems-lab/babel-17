@@ -1,0 +1,34 @@
+(module largest_divisor
+  (header
+    (purpose "For a given number n, from 2 to 100000, find the largest number that divides n evenly and is smaller than n.")
+    (invariants "The result d is at least 1 and less than n, n % d == 0, and n % k != 0 for every k with d < k < n.")
+    (failures "None. The precondition bounds n by 100000."))
+  (spec largest_divisor
+    (params (n i64))
+    (returns (d i64))
+    (requires (> n 1) (<= n 100000))
+    (ensures
+      (<= 1 d)
+      (< d n)
+      (== (% n d) 0)
+      (forall ((k int)) (=> (and (< d k) (< k n)) (!= (% n k) 0))))
+    (effects))
+  (ghost-fn no_div_between ((n int) (lo int) (hi int)) bool
+    (requires (>= lo 0))
+    (decreases (- hi lo))
+    (body (if (>= (+ lo 1) hi) true (and (!= (% n (+ lo 1)) 0) (no_div_between n (+ lo 1) hi)))))
+  (lemma no_div_all (params (n int) (lo int) (hi int))
+    (requires (>= lo 0) (no_div_between n lo hi))
+    (ensures (forall ((j int)) (=> (and (< lo j) (< j hi)) (!= (% n j) 0))))
+    (decreases (- hi lo))
+    (body (if (< (+ lo 1) hi) (call no_div_all n (+ lo 1) hi) (block))))
+  (def largest_divisor
+    (body
+      (let-mut d i64 (- n 1))
+      (while (!= (% n d) 0)
+        (invariant (and (<= 1 d) (< d n)))
+        (invariant (no_div_between n d n))
+        (decreases d)
+        (set d (- d 1)))
+      (call no_div_all n d n)
+      (return d))))

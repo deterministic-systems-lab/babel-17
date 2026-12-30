@@ -1,0 +1,62 @@
+(module solve
+  (header
+    (purpose "Given a starting square (r1, c1) and an ending square (r2, c2) on an 8 by 8 chessboard, rows and columns numbered 1 to 8, return the fewest moves a rook, a bishop and a king each need to go from the start to the end, with 0 for a piece that can't reach it.")
+    (invariants "The result has three elements: rook_moves, bishop_moves and king_moves of the two squares. A rook needs 0 moves on the same square, 1 on the same row or column, and 2 otherwise. A bishop needs 0 on the same square, 1 on the same diagonal, where the row and column distances are equal, 2 on another square of its colour, where (r1 + c1) % 2 = (r2 + c2) % 2, and 0 for a square of the other colour, which it can't reach. A king needs the greater of the row and column distances.")
+    (failures "None. The precondition keeps each row and column from 1 to 8. Allocation failure aborts."))
+  (ghost-fn valid_position ((r int) (c int)) bool
+    (body (and (and (<= 1 r) (<= r 8)) (and (<= 1 c) (<= c 8)))))
+  (ghost-fn rook_moves ((r1 int) (c1 int) (r2 int) (c2 int)) int
+    (requires (and (valid_position r1 c1) (valid_position r2 c2)))
+    (body
+      (if (and (== r1 r2) (== c1 c2))
+        0
+        (if (or (== r1 r2) (== c1 c2)) 1 2))))
+  (ghost-fn bishop_moves ((r1 int) (c1 int) (r2 int) (c2 int)) int
+    (requires (and (valid_position r1 c1) (valid_position r2 c2)))
+    (body
+      (if (and (== r1 r2) (== c1 c2))
+        0
+        (if (== (if (>= r1 r2) (- r1 r2) (- r2 r1)) (if (>= c1 c2) (- c1 c2) (- c2 c1)))
+          1
+          (if (== (% (+ r1 c1) 2) (% (+ r2 c2) 2)) 2 0)))))
+  (ghost-fn king_moves ((r1 int) (c1 int) (r2 int) (c2 int)) int
+    (requires (and (valid_position r1 c1) (valid_position r2 c2)))
+    (body
+      (if (>= (if (>= r1 r2) (- r1 r2) (- r2 r1)) (if (>= c1 c2) (- c1 c2) (- c2 c1)))
+        (if (>= r1 r2) (- r1 r2) (- r2 r1))
+        (if (>= c1 c2) (- c1 c2) (- c2 c1)))))
+  (ghost-fn valid_result ((result (seq int)) (r1 int) (c1 int) (r2 int) (c2 int)) bool
+    (requires (and (valid_position r1 c1) (valid_position r2 c2)))
+    (body
+      (and (== (len result) 3)
+      (and (== (idx result 0) (rook_moves r1 c1 r2 c2))
+      (and (== (idx result 1) (bishop_moves r1 c1 r2 c2))
+           (== (idx result 2) (king_moves r1 c1 r2 c2)))))))
+  (spec solve
+    (params (r1 i64) (c1 i64) (r2 i64) (c2 i64))
+    (returns (result (vec i64)))
+    (requires
+      (<= 1 r1)
+      (<= r1 8)
+      (<= 1 c1)
+      (<= c1 8)
+      (<= 1 r2)
+      (<= r2 8)
+      (<= 1 c2)
+      (<= c2 8))
+    (ensures (valid_result result r1 c1 r2 c2))
+    (effects alloc))
+  (def solve
+    (body
+      (let rd i64 (if (>= r1 r2) (- r1 r2) (- r2 r1)))
+      (let cd i64 (if (>= c1 c2) (- c1 c2) (- c2 c1)))
+      (let same bool (and (== r1 r2) (== c1 c2)))
+      (let rook i64 (if same 0 (if (or (== r1 r2) (== c1 c2)) 1 2)))
+      (let bishop i64 (if same 0 (if (== rd cd) 1 (if (== (% (+ r1 c1) 2) (% (+ r2 c2) 2)) 2 0))))
+      (let king i64 (if (>= rd cd) rd cd))
+      (let-mut r (vec i64) (vec-new))
+      (push r rook)
+      (push r bishop)
+      (push r king)
+      (assert (and (== (len r) 3) (and (== (idx r 0) rook) (and (== (idx r 1) bishop) (== (idx r 2) king)))))
+      (return r))))

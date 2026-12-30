@@ -1,0 +1,23 @@
+(module solve
+  (header
+    (purpose "Given an hour m from 1 to 23, return how many hours remain from m o'clock, in 24-hour time, on December 30th until New Year, 0 o'clock on January 1st.")
+    (invariants "The result equals hours_until_new_year(m), which is 48 - m, and is between 25 and 47.")
+    (failures "None. The precondition keeps m from 1 to 23."))
+  (ghost-fn valid_input ((m int)) bool
+    (body (and (<= 1 m) (<= m 23))))
+  (ghost-fn hours_until_new_year ((m int)) int
+    (requires (valid_input m))
+    (body (- 48 m)))
+  (ghost-fn valid_output ((m int) (result int)) bool
+    (requires (valid_input m))
+    (body (and (== result (hours_until_new_year m)) (and (<= 25 result) (<= result 47)))))
+  (spec solve
+    (params (m i64))
+    (returns (result i64))
+    (requires
+      (<= 1 m)
+      (<= m 23))
+    (ensures (valid_output m result))
+    (effects))
+  (def solve
+    (body (return (- 48 m)))))

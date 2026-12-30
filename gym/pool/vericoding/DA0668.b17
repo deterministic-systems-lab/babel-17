@@ -1,0 +1,23 @@
+(module solve
+  (header
+    (purpose "Given the prices a, b and c, in yen, of three kinds of bell, each from 1 to 10000, return the least cost of buying exactly two bells of different kinds.")
+    (invariants "The result equals correct_result(a, b, c), the least of a + b, a + c and b + c.")
+    (failures "None."))
+  (ghost-fn min_of_three ((x int) (y int) (z int)) int
+    (body (if (and (<= x y) (<= x z)) x (if (<= y z) y z))))
+  (ghost-fn correct_result ((a int) (b int) (c int)) int
+    (body (min_of_three (+ a b) (+ a c) (+ b c))))
+  (spec solve
+    (params (a i64) (b i64) (c i64))
+    (returns (result i64))
+    (requires (<= 1 a) (<= a 10000) (<= 1 b) (<= b 10000) (<= 1 c) (<= c 10000))
+    (ensures (== result (correct_result a b c)))
+    (effects))
+  (def solve
+    (body
+      (let sum1 i64 (+ a b))
+      (let sum2 i64 (+ a c))
+      (let sum3 i64 (+ b c))
+      (if (and (<= sum1 sum2) (<= sum1 sum3))
+        (return sum1)
+        (if (<= sum2 sum3) (return sum2) (return sum3))))))

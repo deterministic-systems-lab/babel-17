@@ -1,0 +1,26 @@
+(module solve
+  (header
+    (purpose "Given integers a and b from -100 to 100 with a = x + y and b = x - y for some integers x and y, return x and y.")
+    (invariants "a = x + y and b = x - y, so x = (a + b) / 2 and y = (a - b) / 2 exactly.")
+    (failures "None. The precondition keeps a and b from -100 to 100, with a + b and a - b even."))
+  (ghost-fn correct_solution ((a int) (b int) (x int) (y int)) bool
+    (body (and (== a (+ x y)) (== b (- x y)))))
+  (spec solve
+    (params (a i64) (b i64))
+    (returns (x i64) (y i64))
+    (requires
+      (<= -100 a)
+      (<= a 100)
+      (<= -100 b)
+      (<= b 100)
+      (== (% (+ a b) 2) 0)
+      (== (% (- a b) 2) 0))
+    (ensures (correct_solution a b x y))
+    (effects))
+  (def solve
+    (body
+      (let s i64 (+ a b))
+      (let t i64 (- a b))
+      (assert (== s (* 2 (/ s 2))))
+      (assert (== t (* 2 (/ t 2))))
+      (return (/ s 2) (/ t 2)))))

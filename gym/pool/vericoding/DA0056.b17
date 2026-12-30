@@ -1,0 +1,43 @@
+(module solve
+  (header
+    (purpose "Given a sequence of n integers, partition it into two subsequences so that every element belongs to exactly one of them, and return the maximum possible value of B - C, where B is the sum of the first subsequence's elements and C the sum of the second's.")
+    (invariants "The result equals sum_abs(arr, 0), the sum of the absolute values of arr's elements: the best partition puts every positive element in the first subsequence and every negative one in the second.")
+    (failures "None. The precondition requires sum_abs(arr, i) to fit in i64 for every i from 0 to n - 1."))
+  (ghost-fn sum_abs ((arr (seq int)) (i int)) int
+    (requires (and (<= 0 i) (<= i (len arr))))
+    (decreases (- (len arr) i))
+    (body
+      (if (== i (len arr))
+        0
+        (+ (if (>= (idx arr i) 0) (idx arr i) (neg (idx arr i))) (sum_abs arr (+ i 1))))))
+  (spec solve
+    (params (arr (ref (slice i64))) (n i64))
+    (returns (result i64))
+    (requires
+      (<= 0 n)
+      (== (len arr) n)
+      (forall ((i int)) (=> (and (<= 0 i) (< i n)) (in_i64 (sum_abs arr i)))))
+    (ensures (== result (sum_abs arr 0)))
+    (effects))
+  (lemma sum_abs_nonneg (params (s (seq int)) (i int))
+    (requires (and (<= 0 i) (<= i (len s))))
+    (ensures (>= (sum_abs s i) 0))
+    (decreases (- (len s) i))
+    (body (if (< i (len s)) (call sum_abs_nonneg s (+ i 1)) (block))))
+  (def solve
+    (body
+      (let-mut result i64 0)
+      (let-mut i i64 n)
+      (while (> i 0)
+        (invariant (and (<= 0 i) (<= i n)))
+        (invariant (== result (sum_abs arr i)))
+        (decreases i)
+        (call sum_abs_nonneg arr i)
+        (assert (in_i64 (sum_abs arr (- i 1))))
+        (assert (== (sum_abs arr (- i 1))
+                    (+ (if (>= (idx arr (- i 1)) 0) (idx arr (- i 1)) (neg (idx arr (- i 1)))) (sum_abs arr i))))
+        (let x i64 (idx arr (- i 1)))
+        (let a i64 (if (>= x 0) x (neg x)))
+        (set result (+ a result))
+        (set i (- i 1)))
+      (return result))))

@@ -1,0 +1,30 @@
+(module solve
+  (header
+    (purpose "Given an n by m grid of cards, all face up, flip for each position the card there and the cards in its up to 8 adjacent positions, sharing a side or a corner, that lie in the grid. Return how many cards face down after all n * m operations.")
+    (invariants "The result is count_face_down_cards(n, m): 1 when n = m = 1, m - 2 when only n is 1, n - 2 when only m is 1, and (n - 2) * (m - 2) otherwise. It is at least 0.")
+    (failures "None. The precondition requires n, m >= 1 and (n - 2) * (m - 2) to fit in i64."))
+  (ghost-fn count_face_down_cards ((n int) (m int)) int
+    (requires (and (>= n 1) (>= m 1)))
+    (body
+      (if (and (== n 1) (== m 1)) 1
+        (if (== n 1) (- m 2)
+          (if (== m 1) (- n 2)
+            (* (- n 2) (- m 2)))))))
+  (spec solve
+    (params (n i64) (m i64))
+    (returns (result i64))
+    (requires
+      (>= n 1)
+      (>= m 1)
+      (in_i64 (* (- n 2) (- m 2))))
+    (ensures
+      (== result (count_face_down_cards n m))
+      (>= result 0))
+    (effects))
+  (def solve
+    (body
+      (if (and (== n 1) (== m 1)) (return 1) (block))
+      (if (== n 1) (return (- m 2)) (block))
+      (if (== m 1) (return (- n 2)) (block))
+      (assert (>= (* (- n 2) (- m 2)) 0))
+      (return (* (- n 2) (- m 2))))))

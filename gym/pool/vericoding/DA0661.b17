@@ -1,0 +1,23 @@
+(module solve
+  (header
+    (purpose "Given n S-shaped pieces and m c-shaped pieces, return the maximum number of Scc groups that can be formed. Each group takes one S-shaped piece and two c-shaped pieces, and two c-shaped pieces can be combined into one S-shaped piece.")
+    (invariants "The result is non-negative and equals max_scc_groups(n, m): with d the lesser of n and m / 2, the groups formed directly, it is d plus (m - 2d) / 4, the groups formed from the c-shaped pieces left over.")
+    (failures "None."))
+  (ghost-fn valid_input ((n int) (m int)) bool
+    (body (and (>= n 0) (>= m 0))))
+  (ghost-fn max_scc_groups ((n int) (m int)) int
+    (requires (valid_input n m))
+    (body (+ (if (< n (/ m 2)) n (/ m 2)) (/ (- m (* (if (< n (/ m 2)) n (/ m 2)) 2)) 4))))
+  (spec solve
+    (params (n i64) (m i64))
+    (returns (result i64))
+    (requires (>= n 0) (>= m 0))
+    (ensures
+      (>= result 0)
+      (== result (max_scc_groups n m)))
+    (effects))
+  (def solve
+    (body
+      (let half i64 (/ m 2))
+      (let direct i64 (if (< n half) n half))
+      (return (+ direct (/ (- m (* direct 2)) 4))))))

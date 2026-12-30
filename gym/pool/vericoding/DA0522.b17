@@ -1,0 +1,16 @@
+(module solve
+  (header
+    (purpose "Given two integers x and a, each from 0 to 9, return 0 if x is less than a, and 10 otherwise.")
+    (invariants "The result is 0 when x < a and 10 when x >= a.")
+    (failures "None."))
+  (ghost-fn correct_output ((x int) (a int) (result int)) bool
+    (body (== result (if (< x a) 0 10))))
+  (spec solve
+    (params (x i64) (a i64))
+    (returns (result i64))
+    (requires (<= 0 x) (<= x 9) (<= 0 a) (<= a 9))
+    (ensures (correct_output x a result))
+    (effects))
+  (def solve
+    (body
+      (if (< x a) (return 0) (return 10)))))

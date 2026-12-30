@@ -1,0 +1,58 @@
+(module count_sum_divisible_by
+  (header
+    (purpose "Given natural numbers n and d with d > 0, count the natural numbers smaller than n, 0 included, whose sum of decimal digits is divisible by d.")
+    (invariants "The result is from 0 to n and equals count_upto(n, d), the number of x from 0 to n - 1 with sum_of_digits(x) % d == 0.")
+    (failures "None. The precondition bounds n by 998."))
+  (ghost-fn sum_of_digits ((x int)) int
+    (requires (>= x 0))
+    (decreases x)
+    (body (if (== x 0) 0 (+ (% x 10) (sum_of_digits (/ x 10))))))
+  (ghost-fn is_sum_divisible_by ((x int) (d int)) bool
+    (requires (>= x 0))
+    (requires (> d 0))
+    (body (== (% (sum_of_digits x) d) 0)))
+  (ghost-fn count_upto ((m int) (d int)) int
+    (requires (>= m 0))
+    (requires (> d 0))
+    (decreases m)
+    (body (if (== m 0) 0 (+ (count_upto (- m 1) d) (if (is_sum_divisible_by (- m 1) d) 1 0)))))
+  (spec count_sum_divisible_by
+    (params (n i64) (d i64))
+    (returns (result i64))
+    (requires (>= n 0) (<= n 998) (> d 0))
+    (ensures
+      (>= result 0)
+      (<= result n)
+      (== result (count_upto n d)))
+    (effects))
+  (spec digit_sum
+    (params (x i64))
+    (returns (s i64))
+    (requires (>= x 0))
+    (ensures (== s (sum_of_digits x)))
+    (effects))
+  (def digit_sum
+    (body
+      (let-mut s i64 0)
+      (let-mut r i64 x)
+      (while (> r 0)
+        (invariant (and (>= r 0) (>= s 0)))
+        (invariant (<= (+ s r) x))
+        (invariant (== (+ s (sum_of_digits r)) (sum_of_digits x)))
+        (decreases r)
+        (set s (+ s (% r 10)))
+        (set r (/ r 10)))
+      (return s)))
+  (def count_sum_divisible_by
+    (body
+      (let-mut result i64 0)
+      (let-mut i i64 0)
+      (while (< i n)
+        (invariant (and (<= 0 i) (<= i n)))
+        (invariant (and (<= 0 result) (<= result i)))
+        (invariant (== result (count_upto i d)))
+        (decreases (- n i))
+        (let ((s i64)) (call digit_sum i))
+        (if (== (% s d) 0) (set result (+ result 1)) (block))
+        (set i (+ i 1)))
+      (return result))))
