@@ -4181,7 +4181,7 @@ The next 50 tasks in D127's order are ported, and four tasks earlier batches set
 - **Recorded runs:** on all 1,149 Dafny replies recorded, the check gives the same verdict as before, and none of the 743 that verified has `assume`, `axiom` or a nested block comment. So no recorded verdict rested on the hole.
 - **Interfaces touched:** none.
 
-## 2026-12-30 · D127's fourth batch: 50 more of vericoding's tasks, 44 in the pool
+## 2026-12-29 · D127's fourth batch: 50 more of vericoding's tasks, 44 in the pool
 
 The next 50 tasks in D127's order are ported. 44 are added to `gym/pool/vericoding/`, each beside its Dafny source and with a reference def that verifies. All 44 enter under the secret: 41 to train on and 3 held out. 6 are set aside. The pool has 219 tasks from 229 ports: 198 to train on and 21 held out.
 

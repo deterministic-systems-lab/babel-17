@@ -1813,7 +1813,7 @@ D1–D11 come from the design spec, *MFL: A Machine-First Language — Design Sp
   - **Keep the done-when, with WP10 in progress:** WP11 then waits on ports nothing uses.
 - **Touches:** D21; D31; D64; D65; D112; WP10; WP11; WP17; `docs/roadmap.md`; `README.md`.
 
-## D123 · WP11's scope: its reward, entry checks, held-out split and baseline · Accepted (amends D21's reason for WP11's edge on WP7; amended by D127)
+## D123 · WP11's scope: its reward, entry checks, held-out split and baseline · Accepted (amends D21's reason for WP11's edge on WP7; amended by D127 and D128)
 - **Date:** 2026-11-09
 - **Decision:** WP11 builds the training environment on WP17's harness in `gym/` (D28).
   - **What it doesn't do:** it trains no model, since that needs open weights and training compute (D13), which the owner's choices settle. And it ports no tasks: growing the pool is Phase 2's work, as WP10's further ports are (D122).
@@ -2177,7 +2177,7 @@ D1–D11 come from the design spec, *MFL: A Machine-First Language — Design Sp
   - **Five specs narrow their inputs** below what their sources admit.
 - **Touches:** D31; D59; D88; D121; D123; WP11; `gym/pool.py`, `gym/test_pool.py`, `gym/import_vericoding.py`; `gym/pool/`, `gym/pool.jsonl`, `gym/pool-ports.jsonl`; ACTIVITY.md's first vericoding batch; README; the roadmap.
 
-## D128 · D31's model trains on the pool's problems, posed in Dafny as their ports pose them, for D123's reward · Proposed (amends D123)
+## D128 · D31's model trains on the pool's problems, posed in Dafny as their ports pose them, for D123's reward · Accepted (amends D123)
 - **Date:** 2026-12-29
 - **Decision:** D123 left out a reward for D31's model trained on Dafny, since the harness's Dafny verdicts give only the parse, check and verified tiers. This gives that model its tasks, its reward and the checks a task passes to enter its pool, so that the two models train on the same problems for the same reward.
   - **The same tasks, in pairs:** each task in D123's pool gets a Dafny task, and the pairs are frozen in a manifest with the port's ID and its place in the split. So the held-out slice and the gate's test set are held out from both models. A pair is in both pools or neither: if a Dafny task fails an entry check, its port leaves the B17 model's training set too, and the write-up records what that does to the split and to the tasks' difficulty. Today that's 175 pairs, 157 to train on and 18 held out.
