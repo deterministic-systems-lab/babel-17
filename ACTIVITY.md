@@ -4266,3 +4266,70 @@ The next 50 tasks in D127's order are ported. 44 are added to `gym/pool/vericodi
 - **Tests:** `gym/test_pool.py`, `gym/test_split.py` ("40 problems held out, 48 to train on") and `gym/test_harness.py` pass.
 - **Updated:** `gym/pool/vericoding/`, `gym/pool.jsonl`, `gym/pool.py`'s allowed survivors; the README's WP11 row and status; the roadmap's recent work, decisions waiting, critical path and Phase 2.
 - **Interfaces touched:** none.
+
+## 2026-12-30 · D128's Dafny tasks begun: their format, the five entry checks and four pilots
+- **What:** the owner accepted D128 and asked to continue. Its acceptance is recorded with D127's fourth batch, and this builds the first part of what it needs: a format for the Dafny tasks, the five checks one passes to enter D31's pool, and four pilot tasks, which pass them under the secret.
+- **The format,** in `gym/pool-dafny/`:
+  - **`prelude.dfy`** comes before every task: `i64` as a subset type of `int` over its range, `vec<T>` as a `seq<T>` shorter than 2^63, the core library's `option`, `in_i64`, `sorted` and `seq_update`, and `tdiv` and `tmod`, which truncate as B17's `/` and `%` do (D37).
+  - **Each task,** `SOURCE/ID.dfy` beside its port's source and ID, has a preamble with the port's data types and ghost-fns, a signature with the port's spec clause for clause, and a solution with a reference method.
+  - **Its layout** lets the checks read clauses and bodies without a Dafny parser: each top-level item starts at column 0, each clause on a line of its own, each body between a `{` and a `}` alone at column 0, and no block comments.
+- **The five checks,** in `gym/dafny_pool.py`, as D128 lists them:
+  1. it resolves, with none of the harness's banned constructs, no item without a body, nothing in its preamble but data types, lemmas and ghost functions, the port's data types and ghost-fns, and the port's parameter names, domains and number of `requires` and `ensures` clauses;
+  2. its reference verifies under the canonical seed and 10 shuffled ones;
+  3. compiled to Python, the reference is right under the port's spec on each of the port's 25 held-out inputs, within a tenth of the time limit;
+  4. the two specs agree clause by clause;
+  5. none of check 6's trivial defs verifies, written in Dafny, with the candidates Dafny adds: a parameter for any value of its Dafny type, at any depth, as `remove_front`'s slice is of its vector, and the Dafny spec's own integers.
+- **Check 4** compares:
+  - **on inputs:** 100 of D88's draws for the port that its `requires` keep, as D88 keeps, up to 100 they reject, 400 drawn without D125's narrowing, 200 with vectors up to 64 long rather than 8 and integers from the spec's literals half the time, and up to 1,000 on either side of a bound: a range the draw narrowed, a literal of the `requires`, or another parameter plus or minus one. They're drawn from a seed made from the port's spec hash but not the secret, so they aren't the held-out inputs;
+  - **each `requires` clause alone,** on every input;
+  - **each `ensures` clause alone,** on every input the `requires` keep, for the results of the port's reference def and those a step from them, each of its mutants, with the reward's 20M steps, and each of check 5's trivial defs;
+  - **as true, false, undefined or undecided.** The Dafny side compiles copies of the prelude's and preamble's functions, and a wrapper raises "undefined" when one is called outside its `requires`. A function or clause Dafny can't compile is undecided, and so are a timeout and running out of stack. A comparison where either side is undecided passes only once it's reviewed and recorded in `REVIEWED`.
+  - **On the pilots,** it compares from 402 to 1,555 inputs and from 1,236 to 14,308 outputs. A mutant that runs out of steps on one input isn't run on the rest, which took DV0095 from 206 seconds to 12 with the same outputs.
+- **Two readings of D128 the pilots needed:**
+  - **An operation outside its domain is undefined too,** on both sides, as a call outside a function's `requires` is. A trivial def's `leaf` makes `out.val` undefined in both languages, in `splaytree_splay`'s spec, and the first draft called that a difference.
+  - **Where a clause before it doesn't hold, a clause is compared only where both sides give it a value.** Each language checks a clause's well-formedness assuming the ones before it, so on an output that breaks an earlier clause, a later one may be undefined. Compiled Dafny can't always tell: a `forall` stops at its first false instance, and a negative index reads from the end. On a copy of DH0072 with two results, a mutant's `strange` vector, shorter than its sorted one, broke the third clause, and the sixth was undefined in B17 and false in Dafny.
+- **The interpreter** gains `verdicts()`, each clause of a spec evaluated alone and called true, false, undefined or undecided, which `holds` doesn't tell apart. D88's draws can skip D125's narrowing, and record each range it read. `gym/pool.py`'s check 6 gives its candidates to check 5 and takes more.
+- **Choices for the owner,** in the roadmap's decisions waiting:
+  - **Dafny's updated type inference,** `--type-system-refresh`, is pinned on every run. Under Dafny 4.0's, `a[i] + 1` with `a` a `seq<i64>` is an `i64` that must be in range, even in a spec, where B17's arithmetic is unbounded: DV0095's spec wasn't well-formed without it. It's an internal option in Dafny 4.11. The alternative is `as int` in each spec where its arithmetic may leave `i64`'s range, and in replies' code.
+  - **A ghost function may state what its callers' well-formedness needs,** proved from its body. APPS 106's spec calls `min_travel_time(get_floor(a, m, k))`, whose well-formedness needs `get_floor(a, m, k) >= 0`, and Dafny can't prove that inside a spec, where no lemma can be called. So `get_floor` ensures it, and its body calls the preamble's lemma `floor_nonneg`. A Dafny reply gets that fact with the task, where a B17 reply proves it.
+- **Choices within D128:**
+  - **Sets for the port's isets** where the port builds one from a finite value, as AlgoVeri's own Dafny does for a tree's `view`: a set compiles, so check 4 can decide its clauses.
+  - **The time limit** is 10 seconds a held-out input for now. Each pilot's reference takes under a millisecond, so it's set again once the batches have measured theirs.
+- **The pilots,** each passing all five checks under the secret, in 145 seconds together:
+  - **DA0023,** APPS 106: integers, division and four ghost-fns. Its first reference timed out on nonlinear arithmetic. It now computes what the ghost-fns define, in their form, with two small lemmas, and verifies under all 11 seeds, the heaviest at 1.1M of the 100M resource limit;
+  - **DV0162,** `remove_front`: a vector in and out;
+  - **DV0095,** `contains_consecutive_numbers`: a `bool` from an `exists`;
+  - **`splaytree_splay`:** a data type, with sets for its views. Dafny proves the reference with no hints.
+  - **`gym/pool-dafny.jsonl`** records their results, with each task's port and both specs' hashes, as D128's manifest.
+- **Reviews:**
+  - **Codex's review** (`gpt-6.3-astra`) found four ways a Dafny task that says something other than its port could pass all five checks, each confirmed with Dafny, and six more bugs. All are fixed:
+    - **check 5 tried only B17's candidates,** so a `remove_front` whose spec returning its input meets passed: in Dafny its slice and its result are one type. It now adds each parameter of a result's Dafny type;
+    - **`requires(|a| > 1)`,** with no space, was read as header text, so check 4 never saw it. Clauses are now found by pattern, and check 1 fails one that isn't on a line of its own;
+    - **check 1 didn't compare data types,** so `splaytree_splay` with `val: int` for `val: i64` passed. It now compares the preamble's data types and ghost functions with the port's;
+    - **check 4 tested `ensures` only on kept draws, and mutants only on the first 10,** so a clause weakened where only other inputs differ passed. It now tests every input the `requires` keep with every mutant, keeps 100 as D88 does, and adds edges from literals and other parameters, which `segmenttree_build`'s `r - l <= 16000` needs;
+    - **`dafny resolve` rejects `--json-output`,** so check 1's resolving found nothing. It resolves through `translate`, and a Dafny run that fails with no diagnostic is now an error;
+    - **checks 3 and 4 gave the interpreter 1M steps,** not the reward's 20M;
+    - **the retry that marks what Dafny can't compile** replaced the first identical body rather than its own, and dropped the `requires` wrapper of a function it marked;
+    - **the driver** read a missing function or constructor as undefined, and a reference's `print` would have corrupted its output;
+    - **an undecided clause equal on both sides passed unreviewed,** and a reviewed `requires` couldn't be waived;
+    - **the parser** crashed on a blank indented line, let `opaque` past the preamble's check, and dropped a parameter's `ghost`.
+  - **Ponytail** found 4 lines to cut, and 2 are cut; the third would have inlined a helper into a long line.
+  - **Codex's re-check** found those fixes working, and more ways through, each confirmed with Dafny. All are fixed:
+    - **a literal only the Dafny spec has:** `result == 123 ||` added to APPS 106's two equations verified with `result := 123`, which check 5 never tried. It now tries the Dafny spec's integers;
+    - **a candidate inside a type:** for a result `option<vec<i64>>`, `some(a)` wasn't tried. A parameter now stands for a value of its Dafny type at any depth;
+    - **check 1 let through** a `requires` glued to the header's `)`, a signature hidden in a block comment, an indented `function` outside any item, and a compiled function among a data type's members. Block comments are refused, a clause keyword anywhere in a header fails, the solution's method is matched with the signature item by item, and every word of the preamble is checked;
+    - **check 4's vectors were never longer than 8,** so a Dafny `requires |a| <= 8` passed, and its outputs never held a near miss, such as `[3, 3]` for `remove_front`'s `[2, 3]`. It now draws vectors up to 64 long, and adds results a step from the reference's;
+    - **mutants ran on 1M steps,** so one that ends within the reward's 20M was dropped. They now get 20M;
+    - **a harness error** after a false clause, or beside a reviewed one, was excused. It now always fails;
+    - **a comment holding `ensures`** was rejected, two spaces in `ghost  function` broke a wrapper, and the success pattern matched "10 errors".
+  - **What check 4 can't do:** it's as strong as its inputs, so on a spec that keeps few, such as DA0196's 4, it tests little.
+  - **Codex's last look** found five more, each confirmed. All are fixed:
+    - **a comment line inside a signature** ended it, so an `ensures` after it was lost to every check. A blank or comment line no longer ends an item, and check 1 fails a line of the signature outside it;
+    - **vector elements rarely held a spec's literals:** none of `bracket_matching`'s 615 inputs holds a 40 or a 41, so dropping its prefix condition went unseen. The long draws now take an element from the literals the port's spec reaches, or one off, half the time;
+    - **a vector of bools got no near misses,** so `sieve_method` with `is_prime(i) ==> primes[i]` passed. Each element is now flipped, and all-true and all-false tried;
+    - **`1_234` and `0x4D2`** weren't read as integers for check 5. They are now;
+    - **a literal outside `i64`'s range,** 2^63 in an equivalent `0 <= result < 9223372036854775808`, became a candidate output, and the clauses disagreed on it, a false rejection. Candidates stay in range.
+- **Tests:** `gym/test_dafny_pool.py`, new, runs the five checks on DA0023, and check 4 on copies with a changed `requires` and a changed `ensures`, each caught, and an `ensures` Dafny can't compile, left to review. Then eight of Codex's cases below, each caught. It, `gym/test_pool.py`, `b17c/test_interp.py` and `b17c/test_spec.py` pass.
+- **Next:** the other 215 Dafny tasks, in batches as the ports were, then the reward: D123's tiers with Dafny's verdicts, partial credit by dropping what fails, the right tier on compiled replies, and the replies written in both languages that test it.
+- **Updated:** `gym/dafny_pool.py`, `gym/test_dafny_pool.py`, `gym/pool-dafny/`, `gym/pool-dafny.jsonl`, `b17c/interp.py`'s `verdicts()` and draws, `gym/pool.py`'s check 6 candidates; the README's status paragraph, and the roadmap's recent work, decisions waiting, critical path and Phase 2.
+- **Interfaces touched:** none.

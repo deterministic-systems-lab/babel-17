@@ -62,13 +62,15 @@ ALLOWED = {
 TRIVIAL_MAX = 1024  # check 6's defs, past which it can't be complete (D127)
 
 
-def trivial_answer(task, frozen, spec, subset):
-    """Check 6 (D127): defs returning one trivial candidate per result, in order, each tried until
-    one verifies. Returns how many passed tier 0 and the first that verifies, or None for both
-    when a result has no candidate or there are more than TRIVIAL_MAX."""
+def trivial_defs(frozen, spec, same=None, ints=()):
+    """Check 6's candidates (D127): what each trivial def returns, one candidate per result, in
+    order, or None when a result has no candidate or there are more than TRIVIAL_MAX. For D128's
+    Dafny tasks, same(a, b) says whether a parameter of type a may stand for a value of type b, and
+    ints are more integers to try."""
     sec = {s.items[0].text: s.items[1:] for s in spec.items[2:]}
-    params = [(q.items[0].text, syntax._print(q.items[1])) for q in sec.get("params", ())]
-    lits, todo = [], [spec]
+    params = [(q.items[0].text, q.items[1]) for q in sec.get("params", ())]
+    same = same or (lambda a, b: syntax._print(a) == syntax._print(b))
+    lits, todo = list(dict.fromkeys(ints)), [spec]
     while todo:
         x = todo.pop(0)
         if isinstance(x, syntax.Form):
@@ -88,7 +90,7 @@ def trivial_answer(task, frozen, spec, subset):
         return [" ".join(c) for c in itertools.product(*lists)]
 
     def cands(t, inner):  # inside a constructor's fields, a data type gets no constructor with fields
-        own = [q for q, qt in params if qt == syntax._print(t)]
+        own = [q for q, qt in params if same(qt, t)]
         head, args = (t.items[0].text, t.items[1:]) if isinstance(t, syntax.Form) else (t.text, ())
         if head == "i64":
             return [str(v) for v in dict.fromkeys([0, 1, -1] + lits)] + own
@@ -112,10 +114,15 @@ def trivial_answer(task, frozen, spec, subset):
 
     try:
         per = [cands(r.items[1], False) for r in sec["returns"]]
-        defs = combos(per) if all(per) else None
+        return combos(per) if all(per) else None
     except OverflowError:
-        defs = None
-    if defs is None:
+        return None
+
+
+def trivial_answer(task, frozen, spec, subset):
+    """Check 6 (D127): trivial defs, each tried until one verifies. Returns how many passed tier 0
+    and the first that verifies, or None for both when trivial_defs gives none."""
+    if (defs := trivial_defs(frozen, spec)) is None:
         return None, None
     tried = 0
     for c in defs:
