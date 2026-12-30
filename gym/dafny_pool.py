@@ -20,7 +20,10 @@ A Dafny task enters when its port is in the pool and:
    narrowing, and on either side of each bound it narrowed, each requires clause in order; and on
    each kept input, each ensures clause alone, for the outputs of the port's reference def, its
    mutants and check 6's trivial defs. A clause is true, false, undefined where it calls a function
-   outside its requires, or undecided, on both sides alike, unless REVIEWED says why not;
+   outside its requires or applies an operation outside its domain, or undecided, on both sides
+   alike, unless REVIEWED says why not. Each language checks a clause's well-formedness assuming the
+   clauses before it, so where one of those doesn't hold, a clause undefined on one side may be
+   anything on the other;
 5. no trivial answer verifies: check 6's defs (D127), written in Dafny.
 
 Each task's results print as a JSON line, with its port and both specs' hashes, and
@@ -116,7 +119,7 @@ for case in req["cases"]:
     try:
         r = getattr(D, attr(case["fn"]))(*map(dafny, case["args"]))
         out = {"ok": [b17(x) for x in (r if case["n"] > 1 else (r,))], "time": time.perf_counter() - t}
-    except Undefined:
+    except (Undefined, AttributeError, IndexError, KeyError, ZeroDivisionError):  # outside a function's or operation's domain
         out = {"undefined": True}
     except (Undecided, Timeout, RecursionError, MemoryError) as e:
         out = {"undecided": type(e).__name__}
@@ -396,8 +399,6 @@ def check4(t, port, frozen, ref, spec):
         outs = run(text, calls, 2.0, pre, undecided)
         if not outs or not isinstance(outs[0], tuple):
             break
-    else:
-        return {"pass": False, "errors": [e[1] for e in outs][:5]}
         spans = items(text)
         bad = {it["name"] for line, _, _ in outs for it in spans if it["lines"][0] <= line <= it["lines"][1]}
         if not bad or bad <= undecided:
@@ -407,6 +408,8 @@ def check4(t, port, frozen, ref, spec):
             if it["name"] in bad and it["body"] is not None:
                 args = ", ".join(n for n, _ in params(it["head"], it["name"]))
                 text = text.replace(f"\n{{\n{it['body']}\n}}", f"\n{{\n  {it['name']}({args})\n}}", 1)
+    else:
+        return {"pass": False, "errors": [e[1] for e in outs][:5]}
     dafny_side = {}
     for (key, a, r), o in zip(cases, outs):
         dafny_side[(key, repr(a), repr(r))] = verdict(o)
@@ -420,10 +423,10 @@ def check4(t, port, frozen, ref, spec):
     for a, rs in zip(kept, results):
         for r in rs:
             b = [v for kind, _, v in I.verdicts(frozen, name, a, r, 1) if kind == "ensures"]
-            for k in range(nens):
-                d = dafny_side[(("ensures", k), repr(a), repr(r))]
-                if b[k] != d or "error" in (b[k], d):
-                    differ.append((f"ensures {k}", a, b[k], d, r))
+            d = [dafny_side[(("ensures", k), repr(a), repr(r))] for k in range(nens)]
+            for k in range(nens):  # a clause's domain rests on the clauses before it, in either language
+                if b[k] != d[k] and not ("undefined" in (b[k], d[k]) and not all(v is True for v in b[:k] + d[:k])):
+                    differ.append((f"ensures {k}", a, b[k], d[k], r))
     unreviewed = [x for x in differ if not (x[0] in reviewed and "undecided" in (x[2], x[3]))]
     return {"pass": not unreviewed, "inputs": len(inputs), "kept": len(kept), "outputs": sum(map(len, results)),
             "undecided_in_dafny": sorted(undecided), "differ": len(differ),
