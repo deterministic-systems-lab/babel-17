@@ -18,8 +18,8 @@ A Dafny task enters when its port is in the pool and:
 3. compiled, the reference is right under the port's spec on each of the port's 25 held-out inputs,
    within a tenth of TIME;
 4. the two specs agree, on D88's draws for the port from a seed that isn't the secret's: those its
-   requires keep and those they reject, draws apart from D125's narrowing, and inputs on either side
-   of a bound. Each requires clause, on each input, and each ensures clause, on each input the
+   requires keep and those they reject, draws apart from D125's narrowing, draws with longer vectors
+   and the spec's literals, and inputs on either side of a bound. Each requires clause, on each input, and each ensures clause, on each input the
    requires keep, for the outputs of the port's reference def and those a step from them, its
    mutants, and check 5's trivial defs, is true, false, undefined where it calls a function outside its requires or applies an
    operation outside its domain, or undecided, on both sides alike. Each language checks a clause's
@@ -161,7 +161,7 @@ def items(text):
             continue
         start, head, clauses = k, [lines[k]], []
         k += 1
-        while k < len(lines) and lines[k][:1] in (" ", "\t"):
+        while k < len(lines) and (lines[k][:1] in (" ", "\t") or not lines[k] and k + 1 < len(lines) and lines[k + 1][:1] in (" ", "\t", "")):
             if m := CLAUSE.match(lines[k]):
                 clauses.append([m.group(1), lines[k][m.end():].strip()])
             elif clauses:
@@ -306,9 +306,10 @@ def check1(t, frozen, port_spec):
     problems += [f"{w} in the preamble" for i, w in enumerate(words) if w in KINDS - {"function", "predicate", "lemma", "datatype"}
                  or w in ("function", "predicate") and (i == 0 or words[i - 1] != "ghost")]
     problems += [f"{it['name']} has members" for it in pre if it["kind"] == "datatype" and it["body"] is not None]
-    covered = {n for it in pre for n in range(it["lines"][0], it["lines"][1] + 1)}
-    problems += [f"line {n} of the preamble is outside its items" for n, x in enumerate(t["preamble"].split("\n"), 1)
-                 if re.sub(r"//.*", "", x).strip() and n not in covered][:1]
+    for k, its in (("preamble", pre), ("signature", sig)):
+        covered = {n for it in its for n in range(it["lines"][0], it["lines"][1] + 1)}
+        problems += [f"line {n} of the {k} is outside its items" for n, x in enumerate(t[k].split("\n"), 1)
+                     if re.sub(r"//.*", "", x).strip() and n not in covered][:1]
     problems += h.violations(t["preamble"] + t["solution"])
     # the port's data types and ghost-fns, by name, as the preamble must say them
     want, have = {}, {}
@@ -428,7 +429,8 @@ def outputs(t, port, frozen, ref, spec, inputs):
 
 def nearby(results):
     """Results a step from results: an integer one off, a bool flipped, a vector one shorter or longer,
-    or one of its first 8 integers one off or its next's."""
+    one of its first 8 integers one off or its next's, or a vector of bools with one flipped, or all
+    the same."""
     out = []
     for i, v in enumerate(results):
         alts = [not v] if isinstance(v, bool) else [v - 1, v + 1] if isinstance(v, int) else []
@@ -436,6 +438,8 @@ def nearby(results):
             alts += [v[:-1], v + v[-1:]]
             alts += [v[:j] + (x,) + v[j + 1:] for j in range(min(len(v), 8)) if type(v[j]) is int
                      for x in (v[j] - 1, v[j] + 1, v[(j + 1) % len(v)]) if x != v[j]]
+            if all(type(x) is bool for x in v):
+                alts += [v[:j] + (not v[j],) + v[j + 1:] for j in range(len(v))] + [(True,) * len(v), (False,) * len(v)]
         out += [results[:i] + (a,) + results[i + 1:] for a in alts
                 if not isinstance(a, int) or isinstance(a, bool) or I.MIN <= a <= I.MAX]
     return [r for r in out if all(I.MIN <= x <= I.MAX for v in r if isinstance(v, tuple) for x in v if type(x) is int)]
@@ -444,16 +448,24 @@ def nearby(results):
 def extra(t):
     """What Dafny adds to check 6's candidates: a parameter stands for a value of its Dafny type, and the
     Dafny spec's own integers are tried."""
-    ints = {int(x) for x in re.findall(r"(?<![\w.])\d+(?![\w.])", "\n".join(c for _, c in items(t["signature"])[0]["clauses"]))}
-    return {"same": lambda a, b: domain(a) == domain(b), "ints": sorted(ints | {-v for v in ints})}
+    found = re.findall(r"(?<![\w.])(0x[0-9A-Fa-f_]+|\d[\d_]*)(?![\w.])", "\n".join(c for _, c in items(t["signature"])[0]["clauses"]))
+    ints = {int(x.replace("_", ""), 16 if x.startswith("0x") else 10) for x in found}
+    return {"same": lambda a, b: domain(a) == domain(b), "ints": sorted(v for v in ints | {-v for v in ints} if I.MIN <= v <= I.MAX)}
 
 
 class Long(I._Draws):
-    """D88's draws, with vectors up to 64 long rather than 8."""
+    """D88's draws, with vectors up to 64 long rather than 8, and an integer one of lits, or one off,
+    half the time."""
+
+    def __init__(self, program, seed, lits):
+        super().__init__(program, seed)
+        self.lits = sorted({c + d for c in lits for d in (-1, 0, 1) if I.MIN <= c + d <= I.MAX})
 
     def value(self, t, depth=0):
         if t[0] in ("vec", "slice"):
             return tuple(self.value(t[1], depth) for _ in range(self.below(65)))
+        if t[0] == "i64" and self.lits and self.below(2):
+            return self.lits[self.below(len(self.lits))]
         return super().value(t, depth)
 
 
@@ -476,13 +488,16 @@ def check4(t, port, frozen, ref, spec, spec_sha):
     name, p, ispec = t["name"], I._Program(frozen, 1), I._spec(frozen, t["name"])
     ps = I._clauses(ispec, "params")
     names, types, reqs = I._names(ps), [I._ground(x, {}) for x in I._types(ps)], I._clauses(ispec, "requires")
-    lits, todo = set(), list(reqs)
-    while todo:
-        x = todo.pop()
-        if isinstance(x, syntax.Int):
-            lits.add(x.value)
-        elif isinstance(x, syntax.Form):
-            todo.extend(x.items)
+    def ints(xs):
+        out, todo = set(), list(xs)
+        while todo:
+            x = todo.pop()
+            if isinstance(x, syntax.Int):
+                out.add(x.value)
+            elif isinstance(x, syntax.Form):
+                todo.extend(x.items)
+        return out
+    lits, every = ints(reqs), ints(frozen.items[3:])  # the requires', and every literal the port's spec reaches
     seed = int(spec_sha.split(":")[-1][:16], 16)  # from the spec, as D88's are, but not from the secret
     kept, rejected, near = [], [], []
     with I._deep(I.DEPTH):
@@ -500,7 +515,7 @@ def check4(t, port, frozen, ref, spec, spec_sha):
                 rejected.append(args)
         gen = I._Draws(p, seed + 1, narrow=False)
         wide = [a for a in (gen.args(names, types, reqs) for _ in range(4 * DRAWS)) if a is not None]
-        gen = Long(p, seed + 2)
+        gen = Long(p, seed + 2, every)
         wide += [a for a in (gen.args(names, types, reqs) for _ in range(2 * DRAWS)) if a is not None]
     inputs = list({repr(a): a for a in kept + rejected + wide + near[:EDGES]}.values())
     b17 = {repr(a): [v for _, _, v in I.verdicts(frozen, name, a, None, 1, R.STEPS)] for a in inputs}

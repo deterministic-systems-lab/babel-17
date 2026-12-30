@@ -4,8 +4,9 @@ Needs Dafny 4.11 and z3 on PATH, but not the secret: check 3's inputs here come 
 Runs the five checks on DA0023, which passes them all, then check 4 on copies of it that change a
 requires and an ensures, which it catches, and on one whose ensures Dafny can't compile, which it
 leaves to review. Then check 1 on copies that add a requires without a space after it, or glued to
-the header, widen a data type's field, or hold a block comment, and check 5 on copies of DV0162 that
-returning its input meets, and of DA0023 that a literal only Dafny's spec has meets. Takes a few minutes.
+the header, widen a data type's field, hold a block comment, or add an ensures after a comment line,
+and check 5 on copies of DV0162 that returning its input meets, and of DA0023 that a literal only
+Dafny's spec has, in hex, meets. Takes a few minutes.
 """
 import sys
 import tempfile
@@ -77,6 +78,9 @@ assert not D.check1(t, frozen, spec)["pass"]
 t, port, frozen, spec = variant("vericoding/DV0162.dfy", "//== solution\n", "//== solution\n/* a comment */\n")
 assert not D.check1(t, frozen, spec)["pass"]
 t, port, frozen, spec = variant("vericoding/DA0023.dfy", "  ensures result >= 0\n", "  ensures result >= 0 && (result == 123 || true)\n")
-t["signature"] = t["signature"].replace("    result == min_travel_time(", "    result == 123 || result == min_travel_time(")
+t["signature"] = t["signature"].replace("    result == min_travel_time(", "    result == 0x7B || result == min_travel_time(")
 assert D.check5(t, port, frozen, spec)["verifies"], "123 meets the weakened spec"
+t, port, frozen, spec = variant("vericoding/DV0162.dfy", "//== solution\n", "//== solution\n")
+t["signature"] += "  // a comment\n  ensures |result| > 0\n"
+assert not D.check1(t, frozen, spec)["pass"]
 print("ok", file=sys.stderr)
