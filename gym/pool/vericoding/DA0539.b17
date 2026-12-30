@@ -1,0 +1,28 @@
+(module calculate_max_pies
+  (header
+    (purpose "Given a whole apples and p apple pieces, each from 0 to 100, return the most apple pies that can be made, where each whole apple can be cut into 3 pieces and each pie takes 2 pieces.")
+    (invariants "The result is non-negative and equals max_pies(a, p), which is total_pieces(a, p) / 2 rounded down, total_pieces(a, p) being 3a + p; so it equals (3a + p) / 2 rounded down.")
+    (failures "None. The precondition keeps a and p from 0 to 100."))
+  (ghost-fn valid_input ((a int) (p int)) bool
+    (body (and (and (<= 0 a) (<= a 100)) (and (<= 0 p) (<= p 100)))))
+  (ghost-fn total_pieces ((a int) (p int)) int
+    (requires (valid_input a p))
+    (body (+ (* a 3) p)))
+  (ghost-fn max_pies ((a int) (p int)) int
+    (requires (valid_input a p))
+    (body (/ (total_pieces a p) 2)))
+  (spec calculate_max_pies
+    (params (a i64) (p i64))
+    (returns (pies i64))
+    (requires
+      (<= 0 a)
+      (<= a 100)
+      (<= 0 p)
+      (<= p 100))
+    (ensures
+      (== pies (max_pies a p))
+      (>= pies 0)
+      (== pies (/ (+ (* a 3) p) 2)))
+    (effects))
+  (def calculate_max_pies
+    (body (return (/ (+ (* a 3) p) 2)))))

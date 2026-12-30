@@ -1,0 +1,35 @@
+(module solve
+  (header
+    (purpose "A bank balance starts at 100 yen, and each year 1% interest, rounded down, is added to it: the new balance is the balance plus floor(balance / 100). Given a target x of at least 101, return the fewest years after which the balance is x yen or more.")
+    (invariants "The result is non-negative, calculate_deposit(100, years) >= x, and when years > 0, calculate_deposit(100, years - 1) < x, where calculate_deposit(initial, y) is the balance after y years starting from initial.")
+    (failures "None. The precondition keeps x from 101 to 1000000."))
+  (ghost-fn calculate_deposit ((initial int) (years int)) int
+    (requires (>= initial 0))
+    (requires (>= years 0))
+    (decreases years)
+    (body
+      (if (== years 0)
+        initial
+        (+ (calculate_deposit initial (- years 1)) (/ (calculate_deposit initial (- years 1)) 100)))))
+  (spec solve
+    (params (x i64))
+    (returns (years i64))
+    (requires (>= x 101) (<= x 1000000))
+    (ensures
+      (>= years 0)
+      (>= (calculate_deposit 100 years) x)
+      (or (== years 0) (< (calculate_deposit 100 (- years 1)) x)))
+    (effects))
+  (def solve
+    (body
+      (let-mut y i64 0)
+      (let-mut cur i64 100)
+      (while (< cur x)
+        (invariant (and (>= y 0) (<= y (- cur 100))))
+        (invariant (== cur (calculate_deposit 100 y)))
+        (invariant (>= cur 100))
+        (invariant (or (== y 0) (< (calculate_deposit 100 (- y 1)) x)))
+        (decreases (- x cur))
+        (set cur (+ cur (/ cur 100)))
+        (set y (+ y 1)))
+      (return y))))

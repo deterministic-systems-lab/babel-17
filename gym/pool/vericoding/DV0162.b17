@@ -1,0 +1,15 @@
+(module remove_front
+  (header
+    (purpose "Given a non-empty array of integers a, return the array of its elements after the first, in order.")
+    (invariants "The result has one element fewer than a, and its element i is a's element i + 1.")
+    (failures "None. The precondition requires a to be non-empty. Allocation failure aborts."))
+  (spec remove_front
+    (params (a (ref (slice i64))))
+    (returns (result (vec i64)))
+    (requires (> (len a) 0))
+    (ensures
+      (== (len result) (- (len a) 1))
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len result))) (== (idx result i) (idx a (+ i 1))))))
+    (effects alloc))
+  (def remove_front
+    (body (return (seq-build (- (len a) 1) (fn (i) (idx a (+ i 1))))))))

@@ -1,0 +1,27 @@
+(module solve
+  (header
+    (purpose "Given a lemons, b apples and c pears, each from 1 to 1000, return the most fruits that can go into a compote whose recipe takes lemons, apples and pears in the ratio 1:2:4, using whole fruits only, or 0 if not even one lemon, two apples and four pears can be used.")
+    (invariants "The result is total_fruits_used(max_recipe_units(a, b, c)): 7 times min(a, min(b / 2, c / 4)), the number of whole recipe units of one lemon, two apples and four pears. It is non-negative.")
+    (failures "None. The precondition keeps a, b and c from 1 to 1000."))
+  (ghost-fn min ((x int) (y int)) int
+    (body (if (<= x y) x y)))
+  (ghost-fn max_recipe_units ((a int) (b int) (c int)) int
+    (requires (>= b 0))
+    (requires (>= c 0))
+    (body (min a (min (/ b 2) (/ c 4)))))
+  (ghost-fn total_fruits_used ((units int)) int
+    (body (* units 7)))
+  (spec solve
+    (params (a i64) (b i64) (c i64))
+    (returns (result i64))
+    (requires (<= 1 a) (<= a 1000) (<= 1 b) (<= b 1000) (<= 1 c) (<= c 1000))
+    (ensures
+      (== result (total_fruits_used (max_recipe_units a b c)))
+      (>= result 0))
+    (effects))
+  (def solve
+    (body
+      (let-mut units i64 a)
+      (if (< (/ b 2) units) (set units (/ b 2)) (block))
+      (if (< (/ c 4) units) (set units (/ c 4)) (block))
+      (return (* units 7)))))

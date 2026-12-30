@@ -1,0 +1,24 @@
+(module solve
+  (header
+    (purpose "Three brothers are numbered 1, 2 and 3. Exactly two arrived on time for a meeting and one was late. Given the distinct numbers a and b of the two who arrived on time, return the number of the brother who was late.")
+    (invariants "The result is from 1 to 3 and differs from a and from b, and it equals late_brother(a, b) = 6 - a - b.")
+    (failures "None. The precondition keeps a and b from 1 to 3 and distinct."))
+  (ghost-fn valid_brother_numbers ((a int) (b int)) bool
+    (body (and (and (and (<= 1 a) (<= a 3)) (and (<= 1 b) (<= b 3))) (!= a b))))
+  (ghost-fn late_brother ((a int) (b int)) int
+    (requires (valid_brother_numbers a b))
+    (body (- (- 6 a) b)))
+  (ghost-fn is_valid_result ((a int) (b int) (result int)) bool
+    (body
+      (=> (valid_brother_numbers a b)
+          (and (and (<= 1 result) (<= result 3)) (and (!= result a) (!= result b))))))
+  (spec solve
+    (params (a i64) (b i64))
+    (returns (result i64))
+    (requires (<= 1 a) (<= a 3) (<= 1 b) (<= b 3) (!= a b))
+    (ensures
+      (is_valid_result a b result)
+      (== result (late_brother a b)))
+    (effects))
+  (def solve
+    (body (return (- (- 6 a) b)))))

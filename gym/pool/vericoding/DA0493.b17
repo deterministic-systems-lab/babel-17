@@ -1,0 +1,21 @@
+(module solve
+  (header
+    (purpose "Given a window of width a and two curtains, each of horizontal length b, with a and b from 1 to 100, return the least total horizontal length of the window left uncovered when the curtains are placed to cover as much of it as they can.")
+    (invariants "The result is non-negative and equals uncovered_length(a, b) = max(0, a - 2b): a - 2b when a > 2b, and 0 otherwise.")
+    (failures "None. The precondition keeps a and b from 1 to 100."))
+  (ghost-fn max ((x int) (y int)) int
+    (body (if (>= x y) x y)))
+  (ghost-fn uncovered_length ((a int) (b int)) int
+    (body (max 0 (- a (* 2 b)))))
+  (spec solve
+    (params (a i64) (b i64))
+    (returns (result i64))
+    (requires (<= 1 a) (<= a 100) (<= 1 b) (<= b 100))
+    (ensures
+      (>= result 0)
+      (== result (uncovered_length a b))
+      (== result (if (> a (* 2 b)) (- a (* 2 b)) 0)))
+    (effects))
+  (def solve
+    (body
+      (if (> a (* 2 b)) (return (- a (* 2 b))) (return 0)))))

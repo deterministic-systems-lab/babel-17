@@ -1,0 +1,55 @@
+(module solve
+  (header
+    (purpose "A notebook has infinitely many pages, each holding exactly m names, m at least 1. On each of n consecutive days, n at least 1, day i writes exactly a[i] names, at least 1, filling pages in order and turning to the next page whenever the current one becomes full. Return, for each day, how many times the page is turned that day.")
+    (invariants "The result has n elements, each non-negative. With compute_state_at(a, m, i) the number of names on the current page before day i, which is 0 before day 0 and (compute_state_at(a, m, i) + a[i]) mod m after day i, element i is (compute_state_at(a, m, i) + a[i]) / m.")
+    (failures "None. The precondition keeps each day's names plus those already on the current page in i64. Allocation failure aborts."))
+  (ghost-fn valid_output ((result (seq int)) (n int)) bool
+    (body (and (== (len result) n) (forall ((i int)) (=> (and (<= 0 i) (< i (len result))) (>= (idx result i) 0))))))
+  (ghost-fn compute_state_at ((a (seq int)) (m int) (day int)) int
+    (requires (>= m 1))
+    (requires (>= day 0))
+    (decreases day)
+    (body
+      (if (== day 0)
+        0
+        (if (> day (len a))
+          (compute_state_at a m (len a))
+          (% (+ (compute_state_at a m (- day 1)) (idx a (- day 1))) m)))))
+  (ghost-fn correct_page_turns ((result (seq int)) (a (seq int)) (m int)) bool
+    (requires (>= m 1))
+    (body
+      (and (== (len result) (len a))
+           (forall ((i int)) (=> (and (<= 0 i) (< i (len a)))
+             (== (idx result i) (/ (+ (compute_state_at a m i) (idx a i)) m)))))))
+  (spec solve
+    (params (a (ref (slice i64))) (n i64) (m i64))
+    (returns (result (vec i64)))
+    (requires
+      (== (len a) n)
+      (>= n 1)
+      (>= m 1)
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len a))) (>= (idx a i) 1)))
+      (forall ((i int)) (=> (and (<= 0 i) (< i (len a))) (in_i64 (+ (compute_state_at a m i) (idx a i))))))
+    (ensures
+      (valid_output result n)
+      (correct_page_turns result a m))
+    (effects alloc))
+  (def solve
+    (body
+      (let-mut r (vec i64) (vec-new))
+      (let-mut s i64 0)
+      (let-mut i i64 0)
+      (while (< i n)
+        (invariant (and (<= 0 i) (<= i n)))
+        (invariant (== (len r) i))
+        (invariant (and (<= 0 s) (< s m)))
+        (invariant (== s (compute_state_at a m i)))
+        (invariant (forall ((j int)) (=> (and (<= 0 j) (< j i)) (== (idx r j) (/ (+ (compute_state_at a m j) (idx a j)) m)))))
+        (invariant (forall ((j int)) (=> (and (<= 0 j) (< j i)) (>= (idx r j) 0))))
+        (decreases (- n i))
+        (let t i64 (+ s (idx a i)))
+        (push r (/ t m))
+        (assert (== (compute_state_at a m (+ i 1)) (% (+ (compute_state_at a m i) (idx a i)) m)))
+        (set s (% t m))
+        (set i (+ i 1)))
+      (return r))))

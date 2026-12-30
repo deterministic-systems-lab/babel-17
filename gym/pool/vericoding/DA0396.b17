@@ -1,0 +1,34 @@
+(module solve
+  (header
+    (purpose "Given an array arr of n >= 1 integers, return the most elements that can be made equal by any number of operations, each choosing two different elements and increasing one by 1 while decreasing the other by 1.")
+    (invariants "The result is n when n divides sum_seq(arr), the sum of arr's elements, and n - 1 otherwise, so it is n or n - 1.")
+    (failures "None. The precondition has n equal to arr's length and at least 1, and keeps every sum of a suffix of arr in i64."))
+  (ghost-fn sum_seq ((s (seq int))) int
+    (decreases (len s))
+    (body (if (== (len s) 0) 0 (+ (idx s 0) (sum_seq (drop s 1))))))
+  (spec solve
+    (params (arr (ref (slice i64))) (n i64))
+    (returns (result i64))
+    (requires
+      (== (len arr) n)
+      (>= n 1)
+      (forall ((i int)) (=> (and (<= 0 i) (< i n)) (in_i64 (+ (idx arr i) (sum_seq (drop arr (+ i 1))))))))
+    (ensures
+      (=> (== (% (sum_seq arr) n) 0) (== result n))
+      (=> (!= (% (sum_seq arr) n) 0) (== result (- n 1)))
+      (or (== result n) (== result (- n 1))))
+    (effects))
+  (def solve
+    (body
+      (let-mut total i64 0)
+      (let-mut i i64 n)
+      (while (> i 0)
+        (invariant (and (<= 0 i) (<= i n)))
+        (invariant (== total (sum_seq (drop arr i))))
+        (decreases i)
+        (assert (== (drop (drop arr (- i 1)) 1) (drop arr i)))
+        (assert (== (sum_seq (drop arr (- i 1))) (+ (idx arr (- i 1)) (sum_seq (drop arr i)))))
+        (set total (+ (idx arr (- i 1)) total))
+        (set i (- i 1)))
+      (assert (== (drop arr 0) arr))
+      (if (== (% total n) 0) (return n) (return (- n 1))))))

@@ -1,0 +1,20 @@
+(module solve
+  (header
+    (purpose "Given a rectangular farm a yards by b yards, with a and b from 2 to 100, return the area left after one vertical road and one horizontal road, each 1 yard wide and each spanning the whole farm, are laid on it.")
+    (invariants "The result equals remaining_farm_area(a, b) = a * b - a - b + 1, and is non-negative.")
+    (failures "None. The precondition keeps a and b from 2 to 100."))
+  (ghost-fn remaining_farm_area ((a int) (b int)) int
+    (requires (and (and (>= a 2) (>= b 2)) (and (<= a 100) (<= b 100))))
+    (body (+ (- (- (* a b) a) b) 1)))
+  (spec solve
+    (params (a i64) (b i64))
+    (returns (result i64))
+    (requires (>= a 2) (<= a 100) (>= b 2) (<= b 100))
+    (ensures
+      (== result (remaining_farm_area a b))
+      (>= result 0))
+    (effects))
+  (def solve
+    (body
+      (assert (>= (* (- a 1) (- b 1)) 0))
+      (return (+ (- (- (* a b) a) b) 1)))))

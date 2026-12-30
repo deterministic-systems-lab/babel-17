@@ -1,0 +1,20 @@
+(module solve
+  (header
+    (purpose "Given a sequence of integers, return the sequence in which each odd element is unchanged and each even element is decreased by 1.")
+    (invariants "The result has as many elements as a, and each element is transform_element of a's element at the same position: x - 1 when x is even, and x when it is odd.")
+    (failures "None. The precondition requires each element's transform to fit in i64, which excludes only -2^63. Allocation failure aborts."))
+  (ghost-fn transform_element ((x int)) int
+    (body (if (== (% x 2) 0) (- x 1) x)))
+  (ghost-fn valid_transformation ((input (seq int)) (output (seq int))) bool
+    (body
+      (and (== (len output) (len input))
+           (forall ((i int)) (=> (and (<= 0 i) (< i (len input))) (== (idx output i) (transform_element (idx input i))))))))
+  (spec solve
+    (params (a (ref (slice i64))))
+    (returns (result (vec i64)))
+    (requires (forall ((i int)) (=> (and (<= 0 i) (< i (len a))) (in_i64 (transform_element (idx a i))))))
+    (ensures (valid_transformation a result))
+    (effects alloc))
+  (def solve
+    (body
+      (return (seq-build (len a) (fn (i) (if (== (% (idx a i) 2) 0) (- (idx a i) 1) (idx a i))))))))

@@ -1,0 +1,19 @@
+(module solve
+  (header
+    (purpose "Given a current rating r and a target rating g, each from 0 to 4500, return the performance p for which the new rating, the average (r + p) / 2 of the current rating and the performance, equals g.")
+    (invariants "The result equals required_performance(r, g), which is 2g - r, and correct_result(r, g, result) holds: r + result = 2g.")
+    (failures "None. The precondition keeps r and g from 0 to 4500, so the result is from -4500 to 9000."))
+  (ghost-fn required_performance ((r int) (g int)) int
+    (body (- (* 2 g) r)))
+  (ghost-fn correct_result ((r int) (g int) (p int)) bool
+    (body (== (+ r p) (* 2 g))))
+  (spec solve
+    (params (r i64) (g i64))
+    (returns (result i64))
+    (requires (<= 0 r) (<= r 4500) (<= 0 g) (<= g 4500))
+    (ensures
+      (== result (required_performance r g))
+      (correct_result r g result))
+    (effects))
+  (def solve
+    (body (return (- (* 2 g) r)))))

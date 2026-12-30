@@ -1,0 +1,57 @@
+(module solve
+  (header
+    (purpose "Given three integers a, b and c, each from 1 to 10, return the greatest value of an expression that keeps a, b and c in that order, puts + or * between each two and may add brackets: the greatest of a * b * c, a + b * c, a * b + c, a * (b + c), (a + b) * c and a + b + c.")
+    (invariants "The result is an element of all_expressions(a, b, c), which lists those six values, is at least each of its elements, and equals max_expression(a, b, c).")
+    (failures "None."))
+  (ghost-fn valid_input ((a int) (b int) (c int)) bool
+    (body (and (and (and (<= 1 a) (<= a 10)) (and (<= 1 b) (<= b 10))) (and (<= 1 c) (<= c 10)))))
+  (ghost-fn all_expressions ((a int) (b int) (c int)) (seq int)
+    (body (seq-lit (* (* a b) c) (+ a (* b c)) (+ (* a b) c) (* a (+ b c)) (* (+ a b) c) (+ (+ a b) c))))
+  (ghost-fn max_of_exprs ((exprs (seq int))) int
+    (requires (== (len exprs) 6))
+    (body
+      (if (and (and (and (>= (idx exprs 0) (idx exprs 1)) (>= (idx exprs 0) (idx exprs 2)))
+                    (and (>= (idx exprs 0) (idx exprs 3)) (>= (idx exprs 0) (idx exprs 4))))
+               (>= (idx exprs 0) (idx exprs 5)))
+        (idx exprs 0)
+        (if (and (and (>= (idx exprs 1) (idx exprs 2)) (>= (idx exprs 1) (idx exprs 3)))
+                 (and (>= (idx exprs 1) (idx exprs 4)) (>= (idx exprs 1) (idx exprs 5))))
+          (idx exprs 1)
+          (if (and (and (>= (idx exprs 2) (idx exprs 3)) (>= (idx exprs 2) (idx exprs 4))) (>= (idx exprs 2) (idx exprs 5)))
+            (idx exprs 2)
+            (if (and (>= (idx exprs 3) (idx exprs 4)) (>= (idx exprs 3) (idx exprs 5)))
+              (idx exprs 3)
+              (if (>= (idx exprs 4) (idx exprs 5)) (idx exprs 4) (idx exprs 5))))))))
+  (ghost-fn max_expression ((a int) (b int) (c int)) int
+    (requires (valid_input a b c))
+    (body (max_of_exprs (all_expressions a b c))))
+  (ghost-fn is_max_of_all_expressions ((result int) (a int) (b int) (c int)) bool
+    (requires (valid_input a b c))
+    (body
+      (and (contains (all_expressions a b c) result)
+           (forall ((i int)) (=> (and (<= 0 i) (< i (len (all_expressions a b c)))) (>= result (idx (all_expressions a b c) i)))))))
+  (spec solve
+    (params (a i64) (b i64) (c i64))
+    (returns (result i64))
+    (requires (<= 1 a) (<= a 10) (<= 1 b) (<= b 10) (<= 1 c) (<= c 10))
+    (ensures
+      (is_max_of_all_expressions result a b c)
+      (== result (max_expression a b c)))
+    (effects))
+  (def solve
+    (body
+      (let e0 i64 (* (* a b) c))
+      (let e1 i64 (+ a (* b c)))
+      (let e2 i64 (+ (* a b) c))
+      (let e3 i64 (* a (+ b c)))
+      (let e4 i64 (* (+ a b) c))
+      (let e5 i64 (+ (+ a b) c))
+      (ghost-let exprs (seq int) (all_expressions a b c))
+      (assert (== exprs (seq-lit e0 e1 e2 e3 e4 e5)))
+      (let-mut result i64 e0)
+      (if (> e1 result) (set result e1) (block))
+      (if (> e2 result) (set result e2) (block))
+      (if (> e3 result) (set result e3) (block))
+      (if (> e4 result) (set result e4) (block))
+      (if (> e5 result) (set result e5) (block))
+      (return result))))

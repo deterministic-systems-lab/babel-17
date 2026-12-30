@@ -1,0 +1,25 @@
+(module solve
+  (header
+    (purpose "Given r red, g green and b blue balloons, return the greatest number of tables that can be decorated, when each table takes exactly 3 balloons and no table's 3 balloons are all of one color.")
+    (invariants "The result equals max_tables(r, g, b), the least of (r + g + b) / 3 rounded down, r + g, r + b and g + b, and is non-negative.")
+    (failures "None. The precondition requires r, g and b non-negative, with r + g + b within i64."))
+  (ghost-fn min ((a int) (b int)) int
+    (body (if (<= a b) a b)))
+  (ghost-fn max_tables ((r int) (g int) (b int)) int
+    (requires (and (and (>= r 0) (>= g 0)) (>= b 0)))
+    (body (min (min (min (/ (+ (+ r g) b) 3) (+ r g)) (+ r b)) (+ g b))))
+  (spec solve
+    (params (r i64) (g i64) (b i64))
+    (returns (result i64))
+    (requires (>= r 0) (>= g 0) (>= b 0) (in_i64 (+ (+ r g) b)))
+    (ensures
+      (== result (max_tables r g b))
+      (>= result 0))
+    (effects))
+  (def solve
+    (body
+      (let-mut m i64 (/ (+ (+ r g) b) 3))
+      (if (< (+ r g) m) (set m (+ r g)) (block))
+      (if (< (+ r b) m) (set m (+ r b)) (block))
+      (if (< (+ g b) m) (set m (+ g b)) (block))
+      (return m))))

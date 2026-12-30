@@ -1,0 +1,41 @@
+(module solve
+  (header
+    (purpose "Given the number n of attendees at a brain dinner, Heidi among them, return the least number of brains in the chest that lets Heidi survive: she makes the first proposal for how to share the brains out, and it must be accepted by at least half of all attendees, herself included.")
+    (invariants "For odd n the result is (n - 1) / 2. For even n it is (n - z) / 2, where z is the power of two with z <= n < 2z.")
+    (failures "None. The precondition keeps n from 1 to 600000."))
+  (ghost-fn is_power_of_two ((n int)) bool
+    (decreases n)
+    (body (if (<= n 0) false (if (== n 1) true (if (== (% n 2) 1) false (is_power_of_two (/ n 2)))))))
+  (ghost-fn correct_result ((n int) (result int)) bool
+    (body
+      (if (== (% n 2) 1)
+        (== result (/ (- n 1) 2))
+        (exists ((z int)) (and (and (and (and (<= 1 z) (<= z n)) (is_power_of_two z)) (<= z n)) (and (> (* z 2) n) (== result (/ (- n z) 2))))))))
+  (spec solve
+    (params (n i64))
+    (returns (result i64))
+    (requires (>= n 1) (<= n 600000))
+    (ensures (correct_result n result))
+    (effects))
+  (lemma double (params (z int))
+    (requires (>= z 1) (is_power_of_two z))
+    (ensures (is_power_of_two (* 2 z)))
+    (body
+      (assert (== (% (* 2 z) 2) 0))
+      (assert (== (/ (* 2 z) 2) z))))
+  (def solve
+    (body
+      (if (== (% n 2) 1)
+        (return (/ (- n 1) 2))
+        (block))
+      (let-mut z i64 1)
+      (assert (is_power_of_two 1))
+      (while (<= z (/ n 2))
+        (invariant (and (<= 1 z) (<= z n)))
+        (invariant (is_power_of_two z))
+        (decreases (- n z))
+        (call double z)
+        (set z (* z 2)))
+      (let result i64 (/ (- n z) 2))
+      (assert (and (and (and (and (<= 1 z) (<= z n)) (is_power_of_two z)) (<= z n)) (and (> (* z 2) n) (== result (/ (- n z) 2)))))
+      (return result))))

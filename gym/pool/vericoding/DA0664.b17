@@ -1,0 +1,27 @@
+(module solve
+  (header
+    (purpose "Given n, from 1 to 100, the number of meals a customer orders at a restaurant where each meal costs 800 yen and every 15 meals ordered earn 200 yen back, return the net amount the customer pays: the total cost less the cashback.")
+    (invariants "The result equals net_amount(n): total_cost(n) = 800 * n less cashback(n) = (n / 15) * 200, with n / 15 rounded down.")
+    (failures "None."))
+  (ghost-fn valid_input ((n int)) bool
+    (body (and (<= 1 n) (<= n 100))))
+  (ghost-fn total_cost ((n int)) int
+    (requires (valid_input n))
+    (body (* 800 n)))
+  (ghost-fn cashback ((n int)) int
+    (requires (valid_input n))
+    (body (* (/ n 15) 200)))
+  (ghost-fn net_amount ((n int)) int
+    (requires (valid_input n))
+    (body (- (total_cost n) (cashback n))))
+  (spec solve
+    (params (n i64))
+    (returns (result i64))
+    (requires (<= 1 n) (<= n 100))
+    (ensures (== result (net_amount n)))
+    (effects))
+  (def solve
+    (body
+      (let total i64 (* 800 n))
+      (let back i64 (* (/ n 15) 200))
+      (return (- total back)))))
