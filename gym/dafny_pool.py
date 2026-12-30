@@ -55,17 +55,21 @@ DIR = h.GYM / "pool-dafny"
 PRELUDE = (DIR / "prelude.dfy").read_text()
 SEEDS = 10       # shuffled seeds, besides the canonical one (D23)
 TIME = 10.0      # seconds a compiled reply may take on each held-out input (D128)
-DRAWS = 50       # check 4's kept inputs, and at most as many rejected ones
-CLAUSES = ("requires", "ensures", "decreases", "reads", "modifies")
+DRAWS = 100      # check 4's kept inputs, as D88 keeps, and at most as many rejected ones
+EDGES = 1000     # check 4's inputs on either side of a bound, at most
+CLAUSE = re.compile(r"\s+(requires|ensures|decreases|reads|modifies)\b")
+KINDS = {"function", "predicate", "lemma", "method", "datatype", "codatatype", "type", "newtype", "const", "class",
+         "trait", "module", "import", "iterator"}
 # Dafny 4.11's updated type inference, on every run: with it, i64 + 1 is an int, as in a B17 spec,
 # where Dafny 4.0's inference makes it an i64 that must be in range.
 REFRESH = "--type-system-refresh"
-# Check 4's disagreements where a side can't decide, reviewed: task -> {"requires" or "ensures K": why}.
+# Check 4's comparisons where a side can't decide, reviewed: task -> {"requires K" or "ensures K": why}.
 REVIEWED = {}
 
 DRIVER = r'''
 import json, signal, sys, time
 sys.path.insert(0, sys.argv[1])
+results = open(sys.argv[2], "w")  # not stdout, which the program may print to
 sys.setrecursionlimit(100_000)
 import _dafny, module_
 D, req = module_.default__, json.load(sys.stdin)
@@ -99,25 +103,26 @@ def b17(v):
         return {"tup": [b17(x) for x in v]}
     return v
 
+for f in req["undecided"]:  # first, so that a call outside its requires is still undefined
+    def unknown(*a):
+        raise Undecided
+    setattr(D, attr(f), staticmethod(unknown))
 for f, pre in req["pre"].items():
     def checked(*a, f=getattr(D, attr(f)), pre=getattr(D, attr(pre))):
         if not pre(*a):
             raise Undefined
         return f(*a)
     setattr(D, attr(f), staticmethod(checked))
-for f in req["undecided"]:
-    def unknown(*a):
-        raise Undecided
-    setattr(D, attr(f), staticmethod(unknown))
 
 def alarm(*_):
     raise Timeout
 signal.signal(signal.SIGALRM, alarm)
 for case in req["cases"]:
+    fn, args = getattr(D, attr(case["fn"])), [dafny(a) for a in case["args"]]  # a failure here is the harness's
     t = time.perf_counter()
     signal.setitimer(signal.ITIMER_REAL, req["timeout"])
     try:
-        r = getattr(D, attr(case["fn"]))(*map(dafny, case["args"]))
+        r = fn(*args)
         out = {"ok": [b17(x) for x in (r if case["n"] > 1 else (r,))], "time": time.perf_counter() - t}
     except (Undefined, AttributeError, IndexError, KeyError, ZeroDivisionError):  # outside a function's or operation's domain
         out = {"undefined": True}
@@ -127,7 +132,8 @@ for case in req["cases"]:
         out = {"error": f"{type(e).__name__}: {e}"[:200]}
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
-    print(json.dumps(out), flush=True)
+    results.write(json.dumps(out) + "\n")
+    results.flush()
 '''
 
 
@@ -141,8 +147,9 @@ def load(path):
 
 
 def items(text):
-    """Top-level items, by the layout: each's kind, whether it's ghost, its name, its header up to its
-    first clause, its clauses as (keyword, text), its body or None, and the lines it spans, from 1."""
+    """Top-level items, by the layout: each's kind, the modifiers before it, its name, its header up to
+    its first clause, its clauses as (keyword, text), its body or None, and the lines it spans, from 1,
+    and its body spans, from 0."""
     lines, out, k = text.split("\n"), [], 0
     while k < len(lines):
         if not lines[k] or lines[k][0] in " \t}" or lines[k].startswith("//"):
@@ -151,21 +158,21 @@ def items(text):
         start, head, clauses = k, [lines[k]], []
         k += 1
         while k < len(lines) and lines[k][:1] in (" ", "\t"):
-            word = lines[k].split(None, 1)[0]
-            if word in CLAUSES:
-                clauses.append([word, lines[k].strip()[len(word):].strip()])
+            if m := CLAUSE.match(lines[k]):
+                clauses.append([m.group(1), lines[k][m.end():].strip()])
             elif clauses:
                 clauses[-1][1] += "\n" + lines[k]
             else:
                 head.append(lines[k])
             k += 1
-        body = None
+        body = at = None
         if k < len(lines) and lines[k] == "{":
             end = lines.index("}", k)
-            body, k = "\n".join(lines[k + 1:end]), end + 1
-        m = re.match(r"(ghost )?(\w+)\s+(?:\{:[^}]*\}\s*)*(\w+)", lines[start])
-        out.append(dict(kind=m.group(2) if m else None, ghost=bool(m and m.group(1)), name=m.group(3) if m else None,
-                        head="\n".join(head), clauses=[tuple(c) for c in clauses], body=body, lines=(start + 1, k)))
+            body, at, k = "\n".join(lines[k + 1:end]), (k + 1, end), end + 1
+        words = re.findall(r"\w+", re.sub(r"\{:[^}]*\}", " ", lines[start]))
+        i = next((j for j, w in enumerate(words) if w in KINDS), len(words) - 1)
+        out.append(dict(kind=words[i] if words else None, mods=words[:i], name=words[i + 1] if i + 1 < len(words) else None,
+                        head="\n".join(head), clauses=[tuple(c) for c in clauses], body=body, body_at=at, lines=(start + 1, k)))
     return out
 
 
@@ -178,7 +185,7 @@ def params(head, after):
         if ch == "," and depth == 0:
             if cur.strip():
                 n, t = cur.split(":", 1)
-                out.append((n.replace("ghost ", "").strip(), re.sub(r"\s", "", t)))
+                out.append((n.strip(), re.sub(r"\s", "", t)))
             cur = ""
         else:
             cur += ch
@@ -195,6 +202,11 @@ def domain(t):
     if head in ("vec", "slice"):
         return f"vec<{args[0]}>"
     return f"({','.join(args)})" if head == "tuple" else f"{head}<{','.join(args)}>"
+
+
+def same_type(a, b):
+    """Whether Dafny types a and b, without spaces, are the same, a finite set standing for an iset."""
+    return re.sub(r"\biset<", "set<", a) == re.sub(r"\biset<", "set<", b)
 
 
 def dafny(cmd, text, *opts, d=None):
@@ -216,6 +228,8 @@ def dafny(cmd, text, *opts, d=None):
             errs.append((v["location"]["range"]["start"]["line"], v["defaultFormatMessage"].split("\n")[0], v["source"]))
         elif j.get("type") == "status":
             status = j["value"]
+    if p.returncode and not errs and not re.search(r"0 errors|did not attempt verification", status):  # a bad option, say
+        errs.append((0, (p.stdout + p.stderr).strip()[-200:], "Dafny"))
     return errs, status
 
 
@@ -240,11 +254,13 @@ def run(text, cases, timeout, pre=None, undecided=()):
         (Path(d) / "drive.py").write_text(DRIVER)
         req = {"cases": cases, "timeout": timeout, "pre": pre or {}, "undecided": list(undecided)}
         try:
-            p = subprocess.run([sys.executable, "-I", f"{d}/drive.py", f"{d}/task-py"], input=json.dumps(req),
+            p = subprocess.run([sys.executable, "-I", f"{d}/drive.py", f"{d}/task-py", f"{d}/results"], input=json.dumps(req),
                                capture_output=True, text=True, timeout=60 + 2 * timeout * len(cases))
-            outs, why = [json.loads(line) for line in p.stdout.splitlines()], p.stderr.strip()[-200:]
+            why = p.stderr.strip()[-200:]
         except subprocess.TimeoutExpired:
-            outs, why = [], "timed out"
+            why = "timed out"
+        path = Path(d) / "results"
+        outs = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
     return outs + [{"error": f"the run stopped: {why}"}] * (len(cases) - len(outs))
 
 
@@ -273,17 +289,43 @@ def verdict(o):
     return o["ok"][0] if "ok" in o else "undefined" if "undefined" in o else "undecided" if "undecided" in o else "error"
 
 
-def check1(t, port_spec):
-    sig = items(t["signature"])
-    problems = [f"{it['name']} is compiled, in the preamble" for it in items(t["preamble"])
-                if it["kind"] == "method" or it["kind"] in ("function", "predicate") and not it["ghost"]]
+def check1(t, frozen, port_spec):
+    pre, sig = items(t["preamble"]), items(t["signature"])
+    problems = [f"{it['name']}: {' '.join(it['mods'] + [it['kind']])} in the preamble" for it in pre
+                if (it["kind"], it["mods"]) not in (("datatype", []), ("lemma", []), ("function", ["ghost"]), ("predicate", ["ghost"]))]
     problems += [f"{it['name']} has no body" for it in items(t["preamble"] + t["solution"])
                  if it["kind"] in ("function", "predicate", "lemma", "method") and it["body"] is None]
+    problems += [f"{it['name']}: a clause not on a line of its own" for it in pre + sig
+                 if any(CLAUSE.search(" " + x) for x in [it["head"]] + [c for _, c in it["clauses"]])]
     problems += h.violations(t["preamble"] + t["solution"])
+    # the port's data types and ghost-fns, by name, as the preamble must say them
+    want, have = {}, {}
+    for it in frozen.items[3:]:
+        n = it.items[1].text
+        if it.items[0].text == "data":
+            tps = [x.text for x in it.items[2].items]
+            ctors = [c.items[0].text + (f"({','.join(f'{f.items[0].text}:{domain(f.items[1])}' for f in c.items[1:])})" if len(c.items) > 1 else "")
+                     for c in it.items[3:]]
+            want[n] = f"datatype{n}{'<' + ','.join(tps) + '>' if tps else ''}={'|'.join(ctors)}"
+        elif it.items[0].text == "ghost-fn":
+            want[n] = (tuple((q.items[0].text, domain(q.items[1])) for q in it.items[2].items), domain(it.items[3]))
+    for it in pre:
+        if it["kind"] == "datatype":
+            have[it["name"]] = re.sub(r"\s", "", it["head"])
+        elif it["kind"] in ("function", "predicate"):
+            end = h.parenthesized(it["head"], it["head"].index("("))[1]
+            ret = "bool" if it["kind"] == "predicate" else re.sub(r"[\s:]", "", it["head"][end:])
+            have[it["name"]] = (tuple(params(it["head"], it["name"])), ret)
+    for n in want.keys() | have.keys():
+        a, b = want.get(n), have.get(n)
+        if a is None or b is None or (a != b if isinstance(a, str) else
+                                      len(a[0]) != len(b[0]) or not all(x == y or x[0] == y[0] and same_type(x[1], y[1]) for x, y in zip(a[0], b[0]))
+                                      or not same_type(a[1], b[1])):
+            problems.append(f"{n}: the port has {a}, the preamble {b}")
     if len(sig) != 1 or sig[0]["kind"] != "method":
         problems.append("the signature isn't one method")
     else:
-        sec = {s.items[0].text: s.items[1:] for s in port_spec.items[2:]}
+        sec = {x.items[0].text: x.items[1:] for x in port_spec.items[2:]}
         for k in ("params", "returns"):
             want = [(q.items[0].text, domain(q.items[1])) for q in sec.get(k, ())]
             if params(sig[0]["head"], t["name"] if k == "params" else "returns") != want:
@@ -294,7 +336,7 @@ def check1(t, port_spec):
                 problems.append(f"{n} {k} clauses, where the port has {len(sec.get(k, ()))}")
     if t["signature"].strip() + "\n{" not in t["solution"]:
         problems.append("the solution doesn't hold the signature, followed by its body")
-    errs, _ = dafny("resolve", PRELUDE + t["preamble"] + t["solution"])
+    errs, _ = dafny("translate py", PRELUDE + t["preamble"] + t["solution"], "--no-verify", "-o", "task")  # resolves it
     return {"pass": not problems and not errs, "problems": problems, "errors": [e[1] for e in errs][:5]}
 
 
@@ -307,7 +349,7 @@ def check3(t, port, frozen, key, split, spec_sha, n):
                                                          for args, _ in cases], TIME)
     if isinstance(outs[0], tuple):
         return {"pass": False, "errors": [e[1] for e in outs][:5]}
-    wrong = sum("ok" not in o or any(v is not True for kind, _, v in I.verdicts(frozen, t["name"], args, tuple(map(dec, o["ok"])), 1)
+    wrong = sum("ok" not in o or any(v is not True for kind, _, v in I.verdicts(frozen, t["name"], args, tuple(map(dec, o["ok"])), 1, R.STEPS)
                                      if kind == "ensures") for (args, _), o in zip(cases, outs))
     times = [o["time"] for o in outs if "ok" in o]
     slow = sum(x > TIME / 10 for x in times)
@@ -337,10 +379,10 @@ def clause_program(t):
     return "\n".join(out), pre
 
 
-def outputs(t, port, frozen, ref, spec, kept):
-    """For each kept input, the distinct results of the port's reference def, of its mutants on the first
-    10, and of check 6's trivial defs."""
-    name, mods = t["name"], [(ref, R.STEPS, len(kept))]
+def outputs(t, port, frozen, ref, spec, inputs, also):
+    """For each input, the distinct results of the port's reference def, its mutants, and check 6's
+    trivial defs with also's candidates. A mutant that runs out on one input isn't run on the rest."""
+    name, mods = t["name"], [(ref, R.STEPS)]
     k = next(j for j, it in enumerate(ref.items) if j > 2 and it.items[0].text == "def" and it.items[1].text == name)
     lemmas = {it.items[1].text for it in ref.items[3:] + G.CORE.items[3:] if it.items[0].text == "lemma"}
     for path, new in W._mutations(ref.items[k], lemmas):
@@ -349,28 +391,59 @@ def outputs(t, port, frozen, ref, spec, kept):
             C.types(m, 1)
         except (syntax.ParseError, ValueError):
             continue
-        mods.append((m, I.FUEL, 10))
-    for c in P.trivial_defs(frozen, spec) or ():
-        try:
-            mods.append((syntax.parse(f"{port['frozen'].rstrip()[:-1]}\n  (def {name} (body (return {c}))))".encode(), 1), I.FUEL, len(kept)))
+        mods.append((m, I.FUEL))
+    for c in P.trivial_defs(frozen, spec, also) or ():
+        try:  # not checked for types: a Dafny candidate may return a parameter of another B17 type
+            mods.append((syntax.parse(f"{port['frozen'].rstrip()[:-1]}\n  (def {name} (body (return {c}))))".encode(), 1), I.FUEL))
         except syntax.ParseError:
             continue
     out = []
-    for j, args in enumerate(kept):
+    for args in inputs:
         seen = {}
-        for m, fuel, first in mods:
-            if j < first and isinstance(r := I.run(m, name, args, fuel=fuel, subset=1), I.Ok):
+        for m, fuel in list(mods):
+            r = I.run(m, name, args, fuel=fuel, subset=1)
+            if isinstance(r, I.Ok):
                 seen.setdefault(repr(r.results), r.results)
+            elif isinstance(r, I.Limit) and m is not ref:  # likely never ends, on any input
+                mods.remove((m, fuel))
         out.append(list(seen.values()))
     return out
 
 
-def check4(t, port, frozen, ref, spec):
+def also(port_spec):
+    """The candidates Dafny's types add to check 6's, for each result: the parameters of its Dafny type."""
+    sec = {x.items[0].text: x.items[1:] for x in port_spec.items[2:]}
+    return [[q.items[0].text for q in sec.get("params", ()) if domain(q.items[1]) == domain(r.items[1])] for r in sec["returns"]]
+
+
+def edges(args, names, types, spans, lits):
+    """Inputs like args with one i64 parameter on either side of a bound: one the draw narrowed, a
+    literal of the requires, or another parameter plus or minus one."""
+    out = []
+    for i, (n, ty) in enumerate(zip(names, types)):
+        if ty != ("i64",):
+            continue
+        vals = {v for lo, hi in [spans[n]] for v in (lo - 1, lo, hi, hi + 1)} if n in spans else set()
+        vals |= {c + d for c in lits for d in (-1, 0, 1)}
+        vals |= {args[j] + s * c + d for j, u in enumerate(types) if u == ("i64",) and j != i
+                 for c in lits | {0} for s in (1, -1) for d in (-1, 0, 1)}
+        out += [args[:i] + (v,) + args[i + 1:] for v in sorted(vals) if I.MIN <= v <= I.MAX]
+    return out
+
+
+def check4(t, port, frozen, ref, spec, spec_sha):
     name, p, ispec = t["name"], I._Program(frozen, 1), I._spec(frozen, t["name"])
     ps = I._clauses(ispec, "params")
     names, types, reqs = I._names(ps), [I._ground(x, {}) for x in I._types(ps)], I._clauses(ispec, "requires")
-    seed = int(h.sha(port["id"])[:16], 16)  # public: these aren't the held-out inputs
-    kept, rejected, wide, edges = [], [], [], []
+    lits, todo = set(), list(reqs)
+    while todo:
+        x = todo.pop()
+        if isinstance(x, syntax.Int):
+            lits.add(x.value)
+        elif isinstance(x, syntax.Form):
+            todo.extend(x.items)
+    seed = int(spec_sha.split(":")[-1][:16], 16)  # from the spec, as D88's are, but not from the secret
+    kept, rejected, near = [], [], []
     with I._deep(I.DEPTH):
         gen = I._Draws(p, seed)
         for _ in range(I.DRAWS):
@@ -380,19 +453,20 @@ def check4(t, port, frozen, ref, spec):
                 continue
             if all(v is True for _, _, v in I._holds(p, ispec, args, None)):
                 kept.append(args)
-                for n, (lo, hi) in gen.spans.items() if len(kept) <= 10 else ():
-                    i = names.index(n)
-                    edges += [args[:i] + (v,) + args[i + 1:] for v in (lo - 1, lo, hi, hi + 1) if I.MIN <= v <= I.MAX]
+                if len(near) < EDGES:
+                    near += edges(args, names, types, gen.spans, lits)
             elif len(rejected) < DRAWS:
                 rejected.append(args)
         gen = I._Draws(p, seed + 1, narrow=False)
         wide = [a for a in (gen.args(names, types, reqs) for _ in range(4 * DRAWS)) if a is not None]
-    inputs = list({repr(a): a for a in kept + rejected + wide + edges}.values())
-    results = outputs(t, port, frozen, ref, spec, kept)
+    inputs = list({repr(a): a for a in kept + rejected + wide + near[:EDGES]}.values())
+    b17 = {repr(a): [v for _, _, v in I.verdicts(frozen, name, a, None, 1, R.STEPS)] for a in inputs}
+    valid = [a for a in inputs if all(v is True for v in b17[repr(a)])]
+    results = outputs(t, port, frozen, ref, spec, valid, also(spec))
     text, pre = clause_program(t)
     nreq, nens = len(reqs), len(I._clauses(ispec, "ensures"))
     cases = [(("requires", k), a, ()) for a in inputs for k in range(nreq)]
-    cases += [(("ensures", k), a, r) for a, rs in zip(kept, results) for r in rs for k in range(nens)]
+    cases += [(("ensures", k), a, r) for a, rs in zip(valid, results) for r in rs for k in range(nens)]
     calls = [{"fn": f"b17{kind}_{k}", "args": [enc(x) for x in a + tuple(r)], "n": 1} for (kind, k), a, r in cases]
     undecided = set()
     for _ in range(5):  # a function or clause Dafny can't compile can't decide anything
@@ -404,40 +478,39 @@ def check4(t, port, frozen, ref, spec):
         if not bad or bad <= undecided:
             return {"pass": False, "errors": [e[1] for e in outs][:5]}
         undecided |= bad
-        for it in spans:
+        lines = text.split("\n")
+        for it in sorted(spans, key=lambda it: -it["lines"][0]):  # from the bottom, so the lines above stay put
             if it["name"] in bad and it["body"] is not None:
                 args = ", ".join(n for n, _ in params(it["head"], it["name"]))
-                text = text.replace(f"\n{{\n{it['body']}\n}}", f"\n{{\n  {it['name']}({args})\n}}", 1)
+                lines[slice(*it["body_at"])] = [f"  {it['name']}({args})"]
+        text = "\n".join(lines)
     else:
         return {"pass": False, "errors": [e[1] for e in outs][:5]}
-    dafny_side = {}
-    for (key, a, r), o in zip(cases, outs):
-        dafny_side[(key, repr(a), repr(r))] = verdict(o)
-    reviewed, differ = REVIEWED.get(t["id"], {}), []
-    for a in inputs:  # the requires in order, up to the first that doesn't hold
-        b = [v for _, _, v in I.verdicts(frozen, name, a, None, 1)]
-        d = [dafny_side[(("requires", k), repr(a), "()")] for k in range(nreq)]
-        d = d[:next((k + 1 for k, v in enumerate(d) if v is not True), nreq)]
-        if b != d:
-            differ.append(("requires", a, b, d))
-    for a, rs in zip(kept, results):
+    dafny_side = {(key, repr(a), repr(r)): verdict(o) for (key, a, r), o in zip(cases, outs)}
+    differ = []
+    # A clause's domain rests on the clauses before it, in either language, so where one of those doesn't
+    # hold on both sides, a clause is compared only where both sides give it a value.
+    for a in inputs:
+        b, d = b17[repr(a)], [dafny_side[(("requires", k), repr(a), "()")] for k in range(nreq)]
+        differ += [(f"requires {k}", a, b[k], d[k]) for k in range(nreq) if b[k] != d[k] or "undecided" in (b[k], d[k])
+                   if all(v is True for v in b[:k] + d[:k]) or {type(b[k]), type(d[k])} == {bool}]
+    for a, rs in zip(valid, results):
         for r in rs:
-            b = [v for kind, _, v in I.verdicts(frozen, name, a, r, 1) if kind == "ensures"]
+            b = [v for kind, _, v in I.verdicts(frozen, name, a, r, 1, R.STEPS) if kind == "ensures"]
             d = [dafny_side[(("ensures", k), repr(a), repr(r))] for k in range(nens)]
-            for k in range(nens):  # a clause's domain rests on the clauses before it, in either language
-                if b[k] != d[k] and not ("undefined" in (b[k], d[k]) and not all(v is True for v in b[:k] + d[:k])):
-                    differ.append((f"ensures {k}", a, b[k], d[k], r))
+            differ += [(f"ensures {k}", a, b[k], d[k], r) for k in range(nens) if b[k] != d[k] or "undecided" in (b[k], d[k])
+                       if all(v is True for v in b[:k] + d[:k]) or {type(b[k]), type(d[k])} == {bool}]
+    reviewed = REVIEWED.get(t["id"], {})
     unreviewed = [x for x in differ if not (x[0] in reviewed and "undecided" in (x[2], x[3]))]
-    return {"pass": not unreviewed, "inputs": len(inputs), "kept": len(kept), "outputs": sum(map(len, results)),
-            "undecided_in_dafny": sorted(undecided), "differ": len(differ),
-            "first": [repr(x)[:300] for x in unreviewed[:3]]}
+    return {"pass": not unreviewed, "inputs": len(inputs), "valid": len(valid), "outputs": sum(map(len, results)),
+            "undecided_in_dafny": sorted(undecided), "differ": len(differ), "first": [repr(x)[:300] for x in unreviewed[:3]]}
 
 
 def check5(t, port, frozen, spec):
     name, sig = t["name"], items(t["signature"])[0]
     rets = [n for n, _ in params(sig["head"], "returns")]
     methods = []
-    for c in P.trivial_defs(frozen, spec) or ():
+    for c in P.trivial_defs(frozen, spec, also(spec)) or ():
         try:
             ret = syntax.parse(f"{port['frozen'].rstrip()[:-1]}\n  (def {name} (body (return {c}))))".encode(), 1).items[-1].items[2].items[1]
             expr = ", ".join(map(expression, ret.items[1:]))
@@ -481,12 +554,12 @@ def entry(t, key, split):
     n = len(I._clauses(spec, "returns"))
     out = {"task": t["id"], "port": port["id"], "port_spec_sha256": spec_sha,
            "spec_sha256": h.sha(PRELUDE + t["preamble"] + t["signature"])}
-    out[1] = check1(t, spec)
+    out[1] = check1(t, frozen, spec)
     bad = failing_seeds(PRELUDE + t["preamble"] + t["solution"])
     errs = dafny("verify", PRELUDE + t["preamble"] + t["solution"], *h.DAFNY[2:])[0] if bad else []
     out[2] = {"pass": not bad, "failing_seeds": bad, "errors": [f"line {line - PRELUDE.count(chr(10))}: {m}" for line, m, _ in errs][:5]}
     out[3] = check3(t, port, frozen, key, split, spec_sha, n)
-    out[4] = check4(t, port, frozen, ref, spec)
+    out[4] = check4(t, port, frozen, ref, spec, spec_sha)
     out[5] = check5(t, port, frozen, spec)
     out["enters"] = all(out[k]["pass"] for k in range(1, 6))
     return out

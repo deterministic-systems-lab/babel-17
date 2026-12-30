@@ -1780,7 +1780,7 @@ def holds(module, name, args, results=None, subset=SUBSET, fuel=FUEL):
 
 def verdicts(module, name, args, results=None, subset=SUBSET, fuel=FUEL):
     """Spec name's clauses as holds gives them, but each evaluated alone, in fuel steps of its own,
-    and with why one has no value: "undefined" where it calls a ghost-fn outside its requires, or
+    whether or not the requires before it hold, and with why one has no value: "undefined" where it calls a ghost-fn outside its requires, or
     applies an operation outside its domain, and "undecided" where it's unknown or runs out (D128's check 4)."""
     p, spec, out = _Program(module, subset), _spec(module, name), []
     env = dict(zip(_names(_clauses(spec, "params")), map(_value, args)))
@@ -1793,8 +1793,6 @@ def verdicts(module, name, args, results=None, subset=SUBSET, fuel=FUEL):
                 except _Stop as stop:
                     v = "undecided" if isinstance(stop.outcome, Limit) else "undefined"
                 out.append((kind, e, "undecided" if v is UNKNOWN else v))
-                if kind == "requires" and v is not True:
-                    return out
     return out
 
 

@@ -62,9 +62,10 @@ ALLOWED = {
 TRIVIAL_MAX = 1024  # check 6's defs, past which it can't be complete (D127)
 
 
-def trivial_defs(frozen, spec):
+def trivial_defs(frozen, spec, also=None):
     """Check 6's candidates (D127): what each trivial def returns, one candidate per result, in
-    order, or None when a result has no candidate or there are more than TRIVIAL_MAX."""
+    order, or None when a result has no candidate or there are more than TRIVIAL_MAX. also gives
+    more candidates for each result, as D128's Dafny types add."""
     sec = {s.items[0].text: s.items[1:] for s in spec.items[2:]}
     params = [(q.items[0].text, syntax._print(q.items[1])) for q in sec.get("params", ())]
     lits, todo = [], [spec]
@@ -111,6 +112,7 @@ def trivial_defs(frozen, spec):
 
     try:
         per = [cands(r.items[1], False) for r in sec["returns"]]
+        per = [p + [x for x in a if x not in p] for p, a in zip(per, also or [[]] * len(per))]
         return combos(per) if all(per) else None
     except OverflowError:
         return None
