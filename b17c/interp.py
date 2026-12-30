@@ -1627,8 +1627,8 @@ class _Draws:
     """D88's inputs: one SplitMix64 stream, consumed in §10's order. A def's parameters are
     runtime types (§3), so these are the only types a value is drawn for."""
 
-    def __init__(self, program, seed):
-        self.p, self.state = program, seed
+    def __init__(self, program, seed, narrow=True):
+        self.p, self.state, self.narrow = program, seed, narrow
 
     def next(self):
         self.state = (self.state + 0x9E3779B97F4A7C15) & _U64
@@ -1645,9 +1645,10 @@ class _Draws:
         it, with the parameters drawn so far fixed and the rest unassigned, as D58 reads a guard. An
         empty range drops the draw at once (D125)."""
         guard, env, ints = [c for e in requires for c in _conjuncts(e)], {}, {n for n, t in zip(names, types) if t == ("i64",)}
+        self.spans = {}  # each i64 parameter's range, as the requires narrowed it, for D128's check 4
         for k, (n, t) in enumerate(zip(names, types)):
             values = None
-            if self.p.sub and t == ("i64",):
+            if self.narrow and self.p.sub and t == ("i64",):
                 r = _Run(self.p, True, FUEL, DEPTH)
                 r.soft = True  # its own fuel, whose running out only ends the conjuncts read
                 values = r.span(n, names[k:], ints, guard, env)
@@ -1656,6 +1657,7 @@ class _Draws:
                 continue
             lo, hi = (values.start, values.stop - 1) if isinstance(values, range) else (min(values, default=1), max(values, default=0))
             lo, hi = max(lo, MIN), min(hi, MAX)
+            self.spans[n] = lo, hi
             if lo > hi:
                 return None
             env[n] = lo + self.next() % (hi - lo + 1)
@@ -1774,6 +1776,27 @@ def holds(module, name, args, results=None, subset=SUBSET, fuel=FUEL):
     """Spec name's clauses at args, and at results if given, as _holds gives them, in fuel steps."""
     with _deep(DEPTH):
         return _holds(_Program(module, subset), _spec(module, name), tuple(_value(a) for a in args), results, fuel)
+
+
+def verdicts(module, name, args, results=None, subset=SUBSET, fuel=FUEL):
+    """Spec name's clauses as holds gives them, but each evaluated alone, in fuel steps of its own,
+    and with why one has no value: "undefined" where it calls a ghost-fn outside its requires,
+    "undecided" where it's unknown or runs out, and "error" for any other failure (D128's check 4)."""
+    p, spec, out = _Program(module, subset), _spec(module, name), []
+    env = dict(zip(_names(_clauses(spec, "params")), map(_value, args)))
+    env.update(zip(_names(_clauses(spec, "returns")), results or ()))
+    with _deep(DEPTH):
+        for kind in ("requires", "ensures") if results is not None else ("requires",):
+            for e in _clauses(spec, kind):
+                try:
+                    v = _Run(p, True, fuel, DEPTH).ghost(e, env)
+                except _Stop as stop:
+                    o = stop.outcome
+                    v = "undecided" if isinstance(o, Limit) else "undefined" if isinstance(o, Contract) and o.kind == "PRE" else "error"
+                out.append((kind, e, "undecided" if v is UNKNOWN else v))
+                if kind == "requires" and v is not True:
+                    return out
+    return out
 
 
 def spec_inputs(module, name, seed, k, subset=SUBSET, draws=DRAWS, search=()):
