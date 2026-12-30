@@ -68,7 +68,16 @@ KINDS = {"function", "predicate", "lemma", "method", "datatype", "codatatype", "
 # where Dafny 4.0's inference makes it an i64 that must be in range.
 REFRESH = "--type-system-refresh"
 # Check 4's comparisons where a side can't decide, reviewed: task -> {"requires K" or "ensures K": why}.
-REVIEWED = {}
+SEQS = "a quantifier over every sequence, which Dafny can't compile; it reads as the port's clause"
+REVIEWED = {
+    "pool-dafny/algoveri/house_robber": {"ensures 1": SEQS, "ensures 2": SEQS},
+    "pool-dafny/algoveri/jump_game": {"ensures 0": SEQS},
+    "pool-dafny/algoveri/knapsack_01": {"ensures 1": SEQS, "ensures 2": SEQS},
+    "pool-dafny/vericoding/DA0013": {"ensures 2": "Dafny finds no bound for i in an exists where j - i equals the result; "
+                                                  "it reads as the port's clause"},
+    "pool-dafny/vericoding/DA0016": {"ensures 1": "B17's interpreter runs out of depth on compute_position at 1000 days, "
+                                                  "a literal of the spec; it reads as the port's clause"},
+}
 
 DRIVER = r'''
 import json, signal, sys, time
