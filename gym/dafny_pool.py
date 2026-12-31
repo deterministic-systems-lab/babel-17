@@ -89,10 +89,8 @@ REVIEWED = {
     "pool-dafny/vericoding/DA0244": {"ensures 1": SEQS, "ensures 2": SEQS},
     "pool-dafny/vericoding/DA0278": {"ensures 1": "compiled, ways has no memo, over 2 s for n near 100"},
     "pool-dafny/vericoding/DA0456": {"ensures 2": SEQS, "ensures 3": SEQS},
-    "pool-dafny/vericoding/DA0476": {"ensures 1": "B17's interpreter runs out of depth on calculate_deposit past 1000 "
-                                                  "years",
-                                     "ensures 2": "B17's interpreter runs out of depth on calculate_deposit past 1000 "
-                                                  "years"},
+    "pool-dafny/vericoding/DA0476": dict.fromkeys(["ensures 1", "ensures 2"], "B17's interpreter runs out of depth on "
+                                                  "calculate_deposit past 1000 years"),
     "pool-dafny/vericoding/DA0582": {"ensures 2": SEQS, "ensures 3": SEQS},
     "pool-dafny/vericoding/DA0609": {"ensures 1": "compiled, binomial calls itself on two different pairs, over 2 s "
                                                   "from k near 24"},
