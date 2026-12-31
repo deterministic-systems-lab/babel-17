@@ -134,13 +134,14 @@ def b17(v):
         return {"tup": [b17(x) for x in v]}
     return v
 
+arity = {f: getattr(D, attr(f)).__code__.co_argcount for f in req["pre"]}  # before unknown(*a) stands in for any
 for f in req["undecided"]:  # first, so that a call outside its requires is still undefined
     def unknown(*a):
         raise Undecided
     setattr(D, attr(f), staticmethod(unknown))
 for f, pre in req["pre"].items():  # no f(*a), which takes C stack at each level of a recursion, and crashes
     env = dict(f=getattr(D, attr(f)), pre=getattr(D, attr(pre)), Undefined=Undefined)
-    xs = ", ".join(f"x{i}" for i in range(env["f"].__code__.co_argcount))
+    xs = ", ".join(f"x{i}" for i in range(arity[f]))
     exec(f"def checked({xs}):\n    if not pre({xs}):\n        raise Undefined\n    return f({xs})", env)
     setattr(D, attr(f), staticmethod(env["checked"]))
 
