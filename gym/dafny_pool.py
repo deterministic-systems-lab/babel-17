@@ -85,6 +85,7 @@ REVIEWED = {
                                                   "results near 2k, k up to 10^6"},
     "pool-dafny/vericoding/DA0157": {"ensures 1": "B17's interpreter runs out of steps on the forall over x and y at n "
                                                   "near 3500"},
+    "pool-dafny/vericoding/DA0244": {"ensures 1": SEQS, "ensures 2": SEQS},
     "pool-dafny/vericoding/DA0278": {"ensures 1": "compiled, ways has no memo, over 2 s for n near 100"},
 }
 
