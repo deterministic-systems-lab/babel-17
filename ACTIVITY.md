@@ -4333,3 +4333,34 @@ The next 50 tasks in D127's order are ported. 44 are added to `gym/pool/vericodi
 - **Next:** the other 215 Dafny tasks, in batches as the ports were, then the reward: D123's tiers with Dafny's verdicts, partial credit by dropping what fails, the right tier on compiled replies, and the replies written in both languages that test it.
 - **Updated:** `gym/dafny_pool.py`, `gym/test_dafny_pool.py`, `gym/pool-dafny/`, `gym/pool-dafny.jsonl`, `b17c/interp.py`'s `verdicts()` and draws, `gym/pool.py`'s check 6 candidates; the README's status paragraph, and the roadmap's recent work, decisions waiting, critical path and Phase 2.
 - **Interfaces touched:** none.
+
+## 2026-12-30 · D128's first batch: 50 Dafny tasks, and every AlgoVeri task now has one
+- **What:** the owner merged the pilots and asked to keep going. This batch poses 50 more of the pool's tasks in Dafny: the 21 AlgoVeri tasks left after `splaytree_splay`, and the first 30 of vericoding's in ID order but DA0023, a pilot. All 50 enter under the secret, so 54 of the pool's 219 tasks have a Dafny task, and all 54 enter. The other 165 are vericoding's.
+- **How:** ten agents wrote five tasks each, each in its own worktree, told not to read the secret, with the five checks run under a made-up key. Each task was brought over once it entered there, or once the only clauses left were ones Dafny can't decide, read against the port before they were recorded as reviewed. Then all 50 ran under the secret, one process each, in `gym/pool-dafny.jsonl`.
+- **The choices D128 leaves to a task, as the agents made them:**
+  - **Sets for the port's isets** in the six tree tasks: `llrbt_insert`, `llrbt_delete`, `bst_delete` and the three ternary search tree tasks, as the pilots' `splaytree_splay` does. The tries keep isets, since their views range over every byte string.
+  - **`tdiv` and `tmod`** in seven, wherever a dividend may be negative, such as DA0045's angle. Elsewhere `/` and `%`, where the clause or one before it keeps the dividend at least 0, as `segmenttree_build`'s `low` is.
+  - **A ghost-fn that calls itself twice with the same arguments binds the call once, with `var`,** in DA0013's `seq_min`, DA0016's `compute_position` and DA0076's `day_walks`. Compiled for check 4, the port's form takes exponential time, where B17's interpreter remembers the call.
+  - **A ghost function that states what its callers' well-formedness needs:** DA0045's `normalize_angle` ensures its result is from 0 to 359, which `deviation_from_vertical`'s `requires` needs, proved by a preamble lemma about `tmod`. This is APPS 106's choice again, which waits on the owner.
+  - **A bound the port's clause already holds,** written where Dafny can find it: DA0037's `exists i` adds `0 <= i < |a|`, the first conjunct of `is_optimal_choice`, so check 4 can compile it. DA0076's `requires` over `fewest_walks` carries a `{:trigger}`, without which Dafny's warning stops it compiling.
+  - **Only the port's first spec is posed,** as the harness poses it. A port's second spec and its own helpers are the reference's, as in DA0047, DA0062, sieve_method and DA0045.
+- **Clauses left to review,** 12 in 9 tasks, each a comparison Dafny's side leaves undecided, and each read against its port:
+  - **a quantifier over every sequence,** which Dafny can't compile: `house_robber`'s, `knapsack_01`'s and `longest_increasing_subsequence`'s optimum and witness, and `jump_game`'s path;
+  - **a quantifier Dafny finds no bound for:** DA0013's `exists i` with `j - i` the result, and `segmenttree_build`'s `forall k` over its view's keys;
+  - **too slow compiled:** `longest_common_subsequence`'s `lcs_spec`, which calls itself on two different pairs, and DA0000's `valid_result`, which sums the digits of every number up to x, over 2 s for x near 40,000. With 30 s allowed, DA0000's check 4 found no difference;
+  - **too deep for B17's interpreter:** DA0016's `compute_position` at a spec's 1,000 days.
+- **Under the secret:** check 4 compares 212 to 1,700 inputs a task. Most of vericoding's tasks pass all five checks in a few minutes; `ac_automata`, the two subsequence tasks and `segmenttree_build` take 40 to 90 minutes, nearly all of it the port's mutants and the interpreter judging each output. `sieve_method` takes 4 hours: check 4 tries each result with one of its booleans flipped, 39,197 outputs on 212 valid inputs, and the port's `is_prime` judges each by trial division, about 0.3 s at n = 350. A cap on the flips of a long vector would cut that, if later batches need it.
+- **What the agents found in the ports,** none of which keeps a task out:
+  - **The tries' draws are empty,** as the pool's third batch recorded: a node needs 256 children, so every kept trie is `none`, and checks 3 and 4 test only the empty trie. The ternary search trees keep few too, 31 to 50 of about 700 inputs valid.
+  - **DA0062's `is_minimal_solution`** rules out only k - 1, so it means "least k" only if what's eaten grows with k. A brute force finds that it does for every n up to 599.
+  - **DA0010's** source solution is wrong where the port's clause isn't, and DA0045's calls ghost functions from compiled code, so each has a new reference.
+  - **DA0076's lemmas** `least_step` and `fewest_is_least` are never called by its def. That's harmless, since its spec ties the result to `fewest_walks` directly.
+- **Timing:** DA0087's clause for a result of -1 takes 0.6 to 1.2 s compiled at n from 50,000 to 100,000 on a loaded machine, against check 4's 2 s. Its first run, with ten agents running checks, left 18 comparisons undecided; it passed once the load fell, and under the secret.
+- **What slowed it:** ten agents running checks at once put the machine's load near 230 on 12 cores, so each ran one check at a time after that. Then the machine restarted, which cleared each agent's scratch files and one finished task, DA0051, which was written again and enters.
+- **Reviews:**
+  - **Codex's review** (`gpt-6.3-astra`) of all 50 against their ports, told not to read the secret, in four parts: no problem found, and each review entry's reason holds.
+  - **Ponytail** found each review entry's reason repeating that the clause reads as the port's. It's said once above them now.
+- **Tests:** `gym/test_dafny_pool.py` passes. No other code changed.
+- **Next:** the other 165, all vericoding's, in batches of 50, then the reward.
+- **Updated:** `gym/pool-dafny/`, `gym/pool-dafny.jsonl`, `gym/dafny_pool.py`'s `REVIEWED`; the README's status paragraph, and the roadmap's date, recent work, critical path and Phase 2.
+- **Interfaces touched:** none.

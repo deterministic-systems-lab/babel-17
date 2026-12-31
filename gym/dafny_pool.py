@@ -67,8 +67,21 @@ KINDS = {"function", "predicate", "lemma", "method", "datatype", "codatatype", "
 # Dafny 4.11's updated type inference, on every run: with it, i64 + 1 is an int, as in a B17 spec,
 # where Dafny 4.0's inference makes it an i64 that must be in range.
 REFRESH = "--type-system-refresh"
-# Check 4's comparisons where a side can't decide, reviewed: task -> {"requires K" or "ensures K": why}.
-REVIEWED = {}
+# Check 4's comparisons where a side can't decide, each read against the port's clause and found
+# to say the same: task -> {"requires K" or "ensures K": why a side can't decide}.
+SEQS = "a quantifier over every sequence, which Dafny can't compile"
+REVIEWED = {
+    "pool-dafny/algoveri/house_robber": {"ensures 1": SEQS, "ensures 2": SEQS},
+    "pool-dafny/algoveri/jump_game": {"ensures 0": SEQS},
+    "pool-dafny/algoveri/knapsack_01": {"ensures 1": SEQS, "ensures 2": SEQS},
+    "pool-dafny/algoveri/longest_common_subsequence": {"ensures 0": "compiled, lcs_spec calls itself on two different "
+                                                                    "pairs, over 2 s on long draws"},
+    "pool-dafny/algoveri/longest_increasing_subsequence": {"ensures 1": SEQS, "ensures 2": SEQS},
+    "pool-dafny/algoveri/segmenttree_build": {"ensures 0": "Dafny finds no bound for k in is_segment_tree's forall"},
+    "pool-dafny/vericoding/DA0000": {"ensures 0": "compiled, valid_result checks every y up to x, over 2 s near 40000"},
+    "pool-dafny/vericoding/DA0013": {"ensures 2": "Dafny finds no bound for i in an exists where j - i is the result"},
+    "pool-dafny/vericoding/DA0016": {"ensures 1": "B17's interpreter runs out of depth on compute_position at 1000 days"},
+}
 
 DRIVER = r'''
 import json, signal, sys, time
