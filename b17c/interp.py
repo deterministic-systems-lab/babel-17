@@ -19,7 +19,6 @@ test_def() runs a def on D88's generated inputs with checking on, for L1 (D80, d
 """
 import itertools
 import operator
-import signal
 import sys
 from collections import Counter
 from contextlib import contextmanager
@@ -34,7 +33,7 @@ MIN, MAX = -2**63, 2**63 - 1
 FUEL, DEPTH = 1_000_000, 1_000  # D59: steps per run, and nested def and ghost-fn calls
 KEPT, DRAWS = 100, 10_000       # D88: inputs that satisfy the requires, from at most this many draws
 SEARCH = 1_000                  # D125: the workbench's candidates for an ∃'s witness, each time one is evaluated
-CPU = 30                        # D128's check 4: CPU seconds a clause may take in verdicts, 5 times what 20M small steps take
+BITS = 2**17                    # D128's check 4: a product's size in verdicts, as steps don't count it
 
 
 class _Unknown:
@@ -599,6 +598,7 @@ class _Run:
         self.search = 0      # D125's rule 3: candidates for an unbounded ∃'s witness, in the workbench only
         self.soft = False    # D125's rule 4: running out of fuel makes a quiet evaluation undefined, not a limit
         self.exprs = _EXPRS | _EXPRS_1 if program.sub else _EXPRS  # B17-0 may name a ghost-fn union (D101)
+        self.bits = None     # verdicts' bound on a product's size: past it, a limit
 
     def tick(self, x):
         self.fuel -= 1
@@ -987,6 +987,8 @@ class _Run:
             q = abs(a) // abs(b) if (a < 0) == (b < 0) else -(abs(a) // abs(b))  # toward zero (D37)
             return q if h == "/" else a - b * q  # so % takes the dividend's sign
         r = a + b if h == "+" else a - b if h == "-" else a * b
+        if self.bits and r.bit_length() > self.bits:
+            raise _Stop(Limit("size", self.p.node(x)))
         if not g and not MIN <= r <= MAX:
             self.fail("OVERFLOW", x, f"({h} {a} {b}) = {r} leaves i64", g)
         self.saw("OVERFLOW", x)
@@ -1780,38 +1782,25 @@ def holds(module, name, args, results=None, subset=SUBSET, fuel=FUEL):
         return _holds(_Program(module, subset), _spec(module, name), tuple(_value(a) for a in args), results, fuel)
 
 
-class _OutOfCPU(BaseException):
-    pass
-
-
 def verdicts(module, name, args, results=None, subset=SUBSET, fuel=FUEL):
-    """Spec name's clauses as holds gives them, but each evaluated alone, in fuel steps and CPU seconds of its own,
+    """Spec name's clauses as holds gives them, but each evaluated alone, in fuel steps of its own,
     whether or not the requires before it hold, and with why one has no value: "undefined" where it calls a ghost-fn outside its requires, or
-    applies an operation outside its domain, and "undecided" where it's unknown or runs out (D128's check 4). The CPU
-    bound is for big integers, whose size steps don't count: DH0108's memoized factorials of a drawn n near 10^6
-    fill memory well within its steps. Main thread only, for the signal."""
+    applies an operation outside its domain, and "undecided" where it's unknown or runs out (D128's check 4), which
+    includes a product past BITS bits: steps don't count integers' size, and DH0108's memoized factorials of a
+    drawn n near 10^6 fill memory well within its steps."""
     p, spec, out = _Program(module, subset), _spec(module, name), []
     env = dict(zip(_names(_clauses(spec, "params")), map(_value, args)))
     env.update(zip(_names(_clauses(spec, "returns")), results or ()))
-    def out_of_cpu(*_):
-        raise _OutOfCPU
-    old = signal.signal(signal.SIGVTALRM, out_of_cpu)
-    try:
-        with _deep(DEPTH):
-            for kind in ("requires", "ensures") if results is not None else ("requires",):
-                for e in _clauses(spec, kind):
-                    signal.setitimer(signal.ITIMER_VIRTUAL, CPU)
-                    try:
-                        v = _Run(p, True, fuel, DEPTH).ghost(e, env)
-                    except _Stop as stop:
-                        v = "undecided" if isinstance(stop.outcome, Limit) else "undefined"
-                    except _OutOfCPU:
-                        v = UNKNOWN
-                    finally:
-                        signal.setitimer(signal.ITIMER_VIRTUAL, 0)
-                    out.append((kind, e, "undecided" if v is UNKNOWN else v))
-    finally:
-        signal.signal(signal.SIGVTALRM, old)
+    with _deep(DEPTH):
+        for kind in ("requires", "ensures") if results is not None else ("requires",):
+            for e in _clauses(spec, kind):
+                run = _Run(p, True, fuel, DEPTH)
+                run.bits = BITS
+                try:
+                    v = run.ghost(e, env)
+                except _Stop as stop:
+                    v = "undecided" if isinstance(stop.outcome, Limit) else "undefined"
+                out.append((kind, e, "undecided" if v is UNKNOWN else v))
     return out
 
 
