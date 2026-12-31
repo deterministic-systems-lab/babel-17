@@ -88,7 +88,12 @@ REVIEWED = {
                                                   "near 3500"},
     "pool-dafny/vericoding/DA0244": {"ensures 1": SEQS, "ensures 2": SEQS},
     "pool-dafny/vericoding/DA0278": {"ensures 1": "compiled, ways has no memo, over 2 s for n near 100"},
-    "pool-dafny/vericoding/DA0609": {"ensures 1": "compiled, binomial calls itself on two different pairs, over 2 s "
+    "pool-dafny/vericoding/DA0456": {"ensures 2": SEQS, "ensures 3": SEQS},
+    "pool-dafny/vericoding/DA0476": {"ensures 1": "B17's interpreter runs out of depth on calculate_deposit past 1000 "
+                                                  "years",
+                                     "ensures 2": "B17's interpreter runs out of depth on calculate_deposit past 1000 "
+                                                  "years"},
+    "pool-dafny/vericoding/DA0609":{"ensures 1": "compiled, binomial calls itself on two different pairs, over 2 s "
                                                   "from k near 24"},
 }
 
@@ -133,12 +138,11 @@ for f in req["undecided"]:  # first, so that a call outside its requires is stil
     def unknown(*a):
         raise Undecided
     setattr(D, attr(f), staticmethod(unknown))
-for f, pre in req["pre"].items():
-    def checked(*a, f=getattr(D, attr(f)), pre=getattr(D, attr(pre))):
-        if not pre(*a):
-            raise Undefined
-        return f(*a)
-    setattr(D, attr(f), staticmethod(checked))
+for f, pre in req["pre"].items():  # no f(*a), which takes C stack at each level of a recursion, and crashes
+    env = dict(f=getattr(D, attr(f)), pre=getattr(D, attr(pre)), Undefined=Undefined)
+    xs = ", ".join(f"x{i}" for i in range(env["f"].__code__.co_argcount))
+    exec(f"def checked({xs}):\n    if not pre({xs}):\n        raise Undefined\n    return f({xs})", env)
+    setattr(D, attr(f), staticmethod(env["checked"]))
 
 def alarm(*_):
     raise Timeout
