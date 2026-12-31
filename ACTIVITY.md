@@ -4364,3 +4364,29 @@ The next 50 tasks in D127's order are ported. 44 are added to `gym/pool/vericodi
 - **Next:** the other 165, all vericoding's, in batches of 50, then the reward.
 - **Updated:** `gym/pool-dafny/`, `gym/pool-dafny.jsonl`, `gym/dafny_pool.py`'s `REVIEWED`; the README's status paragraph, and the roadmap's date, recent work, critical path and Phase 2.
 - **Interfaces touched:** none.
+
+## 2026-12-31 · D128's second batch: 50 more Dafny tasks, so 104 of the pool's 219 have one
+- **What:** the owner merged the first batch. This one poses the next 50 of vericoding's tasks in ID order, DA0113 to DA0386, in Dafny. All 50 enter under the secret, so 104 of the pool's 219 tasks have a Dafny task, and all 104 enter. The other 115 are vericoding's.
+- **How:** as the first batch: eight agents wrote six or seven tasks each, each in its own worktree, told not to read the secret, with the five checks run under a made-up key, one at a time. Each task was brought over once it entered there, or once the only comparisons left were ones a side can't decide, read against the port before they were recorded as reviewed. Then all 50 ran under the secret, in `gym/pool-dafny.jsonl`.
+- **The choices D128 leaves to a task, as the agents made them:**
+  - **`tdiv` and `tmod`** in twelve, wherever a dividend may be negative: DA0113, DA0134, DA0173, DA0212, DA0257, DA0276, DA0278, DA0287, DA0314, DA0318, DA0347 and DA0386. A ghost function with no `requires` is defined for negative values, and each `requires` is checked alone, so a clause before it doesn't keep the dividend at least 0 there. DA0134's first version used `/` in a `requires`, and check 4 found 161 differences on inputs with negative n and k.
+  - **A `requires` on a `seq` constructor's index,** `seq(n, i requires 0 <= i < n => ...)`, in DA0196, DA0198, DA0208 and DA0298, so Dafny can prove the body's indexing well-formed.
+  - **A ghost function that calls itself twice with the same arguments binds the call once, with `var`,** in DA0198's `max_prefix` and `max_seq`, as in the first batch.
+  - **A preamble lemma called in a ghost function's body,** to show the port's `decreases` goes down where Dafny can't see it alone: DA0200's `measure_step` and DA0309's `div_decreases`. The lemma doesn't change the function's value, but a reply gets it with the task, as DA0045's `normalize_angle` gives its range. That waits on the owner with APPS 106's choice.
+  - **A bound the port's clause already holds,** written where Dafny can find it, so check 4 can compile the clause: DA0128's `0 <= k <= b` and DA0226's bounds on x and d are each the first conjuncts of the predicate the clause calls, and DA0314's `1 <= v <= n * n` holds since the value it bounds is from 1 to n(n + 1)/2. DA0285's `requires` carries a `{:trigger}`, without which Dafny's warning stops it compiling.
+  - **Only the port's first spec is posed:** DA0131's `opt`, DA0157's `other_side`, DA0345's `rsum` and DA0271's second spec, `count_of`, are the reference's. DA0131's lemma `witness` is `plan_exists`, since `witness` is a Dafny keyword.
+- **Clauses left to review,** 7 in 5 tasks, each read against its port:
+  - **a quantifier over every sequence,** which Dafny can't compile: DA0131's fewest changes and their witness, and DA0244's least sum and its witness;
+  - **too slow compiled:** DA0278's `ways`, which has no memo, over 2 s for n near 100;
+  - **too many steps for B17's interpreter,** which leaves the port's side undecided: DA0134's `forall x` between n and a result near 2k, with k up to 10^6, on 146 of its 7,826 outputs, and DA0157's `forall x, y` at n near 3,500, on one of 7,961. Each agent reran the port's side with more steps, or with the clause reviewed, and found no other difference.
+- **Under the secret:** check 4 compares 172 to 1,700 inputs a task. Most pass all five checks in a few minutes. DA0219, DA0244 and DA0226 take 35 to 80 minutes, and DA0173 about 1 hour 40 minutes, nearly all of it B17's interpreter judging outputs, as DA0173's at n up to 600,000, about 5 s each. Six keep few valid inputs: DA0196 and DA0298 4 of about 700, DA0314 9 of 181, DA0133 12 of 172, DA0178 19 of 536 and DA0153 22 of 844, since their `requires` are narrow for D88's draws.
+- **What the agents found in the ports,** none of which keeps a task out: several ports state more than their sources, as D127 has them do. DA0157's, DA0131's and DA0366's sources state no optimality, and their own solutions aren't optimal: DA0157's returns max(2n, a) · max(3n, b), DA0131's the count of cold days and DA0366's 1. DA0175's port bounds its source's unbounded `forall d`, DA0244's adds bounds its source's `ValidSolution` lacks, and DA0359's source calls `pow` and `MOD` without defining them.
+- **Proofs:** four references first failed some of the 11 seeds, DA0183's, DA0366's and DA0386's by running out of resource, and DA0244's by a trigger that made the solver loop. Each was split into smaller lemmas and now verifies under all 11.
+- **What slowed it:** each agent took 2 to 4 hours, most of it check 4's B17 side under `--try`. One agent waited on a run that had finished, until it was told.
+- **Reviews:**
+  - **Codex's review** (`gpt-6.3-astra`) of all 50 against their ports, told not to read the secret, in three parts: no problem found, and each review entry's reason holds.
+  - **Ponytail** found nothing to cut in `REVIEWED`'s new entries.
+- **Tests:** `gym/test_dafny_pool.py` passes. No other code changed.
+- **Next:** the other 115, all vericoding's, in batches of 50, then the reward.
+- **Updated:** `gym/pool-dafny/`, `gym/pool-dafny.jsonl`, `gym/dafny_pool.py`'s `REVIEWED`; the README's status paragraph, and the roadmap's date, recent work, critical path, Phase 2 and the decisions waiting.
+- **Interfaces touched:** none.
