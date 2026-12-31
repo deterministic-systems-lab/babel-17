@@ -19,6 +19,7 @@ test_def() runs a def on D88's generated inputs with checking on, for L1 (D80, d
 """
 import itertools
 import operator
+import signal
 import sys
 from collections import Counter
 from contextlib import contextmanager
@@ -33,6 +34,7 @@ MIN, MAX = -2**63, 2**63 - 1
 FUEL, DEPTH = 1_000_000, 1_000  # D59: steps per run, and nested def and ghost-fn calls
 KEPT, DRAWS = 100, 10_000       # D88: inputs that satisfy the requires, from at most this many draws
 SEARCH = 1_000                  # D125: the workbench's candidates for an ∃'s witness, each time one is evaluated
+CPU = 30                        # D128's check 4: CPU seconds a clause may take in verdicts, 5 times what 20M small steps take
 
 
 class _Unknown:
@@ -1778,21 +1780,38 @@ def holds(module, name, args, results=None, subset=SUBSET, fuel=FUEL):
         return _holds(_Program(module, subset), _spec(module, name), tuple(_value(a) for a in args), results, fuel)
 
 
+class _OutOfCPU(BaseException):
+    pass
+
+
 def verdicts(module, name, args, results=None, subset=SUBSET, fuel=FUEL):
-    """Spec name's clauses as holds gives them, but each evaluated alone, in fuel steps of its own,
+    """Spec name's clauses as holds gives them, but each evaluated alone, in fuel steps and CPU seconds of its own,
     whether or not the requires before it hold, and with why one has no value: "undefined" where it calls a ghost-fn outside its requires, or
-    applies an operation outside its domain, and "undecided" where it's unknown or runs out (D128's check 4)."""
+    applies an operation outside its domain, and "undecided" where it's unknown or runs out (D128's check 4). The CPU
+    bound is for big integers, whose size steps don't count: DH0108's memoized factorials of a drawn n near 10^6
+    fill memory well within its steps. Main thread only, for the signal."""
     p, spec, out = _Program(module, subset), _spec(module, name), []
     env = dict(zip(_names(_clauses(spec, "params")), map(_value, args)))
     env.update(zip(_names(_clauses(spec, "returns")), results or ()))
-    with _deep(DEPTH):
-        for kind in ("requires", "ensures") if results is not None else ("requires",):
-            for e in _clauses(spec, kind):
-                try:
-                    v = _Run(p, True, fuel, DEPTH).ghost(e, env)
-                except _Stop as stop:
-                    v = "undecided" if isinstance(stop.outcome, Limit) else "undefined"
-                out.append((kind, e, "undecided" if v is UNKNOWN else v))
+    def out_of_cpu(*_):
+        raise _OutOfCPU
+    old = signal.signal(signal.SIGVTALRM, out_of_cpu)
+    try:
+        with _deep(DEPTH):
+            for kind in ("requires", "ensures") if results is not None else ("requires",):
+                for e in _clauses(spec, kind):
+                    signal.setitimer(signal.ITIMER_VIRTUAL, CPU)
+                    try:
+                        v = _Run(p, True, fuel, DEPTH).ghost(e, env)
+                    except _Stop as stop:
+                        v = "undecided" if isinstance(stop.outcome, Limit) else "undefined"
+                    except _OutOfCPU:
+                        v = UNKNOWN
+                    finally:
+                        signal.setitimer(signal.ITIMER_VIRTUAL, 0)
+                    out.append((kind, e, "undecided" if v is UNKNOWN else v))
+    finally:
+        signal.signal(signal.SIGVTALRM, old)
     return out
 
 
