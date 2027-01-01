@@ -81,6 +81,13 @@ REVIEWED = {
     "pool-dafny/vericoding/DA0000": {"ensures 0": "compiled, valid_result checks every y up to x, over 2 s near 40000"},
     "pool-dafny/vericoding/DA0013": {"ensures 2": "Dafny finds no bound for i in an exists where j - i is the result"},
     "pool-dafny/vericoding/DA0016": {"ensures 1": "B17's interpreter runs out of depth on compute_position at 1000 days"},
+    "pool-dafny/vericoding/DA0131": {"ensures 4": SEQS, "ensures 5": SEQS},
+    "pool-dafny/vericoding/DA0134": {"ensures 0": "B17's interpreter runs out of steps on the forall over x for "
+                                                  "results near 2k, k up to 10^6"},
+    "pool-dafny/vericoding/DA0157": {"ensures 1": "B17's interpreter runs out of steps on the forall over x and y at n "
+                                                  "near 3500"},
+    "pool-dafny/vericoding/DA0244": {"ensures 1": SEQS, "ensures 2": SEQS},
+    "pool-dafny/vericoding/DA0278": {"ensures 1": "compiled, ways has no memo, over 2 s for n near 100"},
 }
 
 DRIVER = r'''
