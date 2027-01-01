@@ -1248,7 +1248,7 @@ class _Run:
         if values is not None or x not in seqs:
             return values
         own = _Run(self.p, self.check, FUEL, self.depth)
-        own.soft = True
+        own.soft, own.bits = True, self.bits
         return own.read(x, free, ints, guard, env, seqs[x])
 
     def read(self, x, free, ints, guard, env, elem=None):
