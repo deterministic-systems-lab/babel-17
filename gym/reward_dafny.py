@@ -112,15 +112,11 @@ def layout(code):
     same = {}
     for i, j, n in difflib.SequenceMatcher(None, [x for x, _ in tc], [x for x, _ in tp], autojunk=False).get_matching_blocks():
         same.update((j + k, i + k) for k in range(n))
-    lines, at, ends = text.split("\n"), [], []
-    for x in lines:
-        at.append(ends[-1] + 1 if ends else 0)
-        ends.append(at[-1] + len(x))
-    on = {}  # each printed line's first and last token
+    at, on = [m.start() for m in re.finditer("^", text, re.M)], {}  # each printed line's first and last token
     for k, (_, o) in enumerate(tp):
         j = bisect.bisect_right(at, o) - 1
         on[j] = (on.get(j, (k, k))[0], k)
-    return lines, tc, lambda line, last=False: same.get(on[line][last]) if line in on else None
+    return text.split("\n"), tc, lambda line, last=False: same.get(on[line][last]) if line in on else None
 
 
 def tokens(text):
