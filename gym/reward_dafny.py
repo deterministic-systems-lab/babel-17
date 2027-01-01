@@ -165,8 +165,9 @@ def splice(t, code, found):
 def model(code, name):
     """What a failure in code, a spliced reply, can take its class from, each as (kind, key, start, end), offsets
     into code: each of the posed method's ensures clauses ("task", its index), each helper's ("helper", its
-    line), each proof statement ("stmt", its kind) and each loop invariant ("invariant", None). None where code
-    doesn't parse."""
+    line), each proof statement ("stmt", its kind) and each loop invariant ("invariant", None). Statements are
+    read off the printing; clauses from code's own tokens, between a header's first token and its body's brace,
+    since the printer may reorder them. None where code doesn't parse."""
     if (found := layout(code)) is None:
         return None
     lines, tc, where = found
@@ -175,36 +176,46 @@ def model(code, name):
     lemmas = ghosts - {m.group(4) for m in decls if m.group(3) in ("method", "constructor") and "ghost" not in m.group(2)}
     out = []
 
-    def clause(kind, key, line, brace):
-        k, stop = where(line), where(brace)
-        if None not in (k, stop) and tc[k][0] in CLAUSES:
-            out.append((kind, key, tc[k][1], clause_end(tc, k, stop)))
+    def clauses(word, head, brace):  # code's clauses of kind word in the header from printed line head to brace
+        a, z = where(head), where(brace)
+        if None in (a, z):
+            return []
+        depth, found = 0, []
+        for k in range(a, z):
+            if depth == 0 and tc[k][0] == word:
+                found.append((tc[k][1], clause_end(tc, k, z)))
+            depth += (tc[k][0] in "([{") - (tc[k][0] in ")]}")
+        return found
+
+    def braces(line):
+        return sum((x == "{") - (x == "}") for x, _ in tokens(line))
 
     for k, x in enumerate(lines):
         if not (m := DECL.match(x)) or (b := body(lines, k)) is None:
             continue
         posed = m.group(1) == "" and m.group(3) == "method" and m.group(4) == name
-        ens = [j for j in range(k + 1, b[0]) if re.match(" " * (len(m.group(1)) + 2) + r"ensures\b", lines[j])]
-        for n, j in enumerate(ens):
-            clause("task" if posed else "helper", n if posed else k, j, b[0])
+        out += [("task" if posed else "helper", n if posed else k, a, z) for n, (a, z) in enumerate(clauses("ensures", k, b[0]))]
         if m.group(3) in ("function", "predicate"):
             continue
         ghost = m.group(3) == "lemma" or "ghost" in m.group(2)
         stmts = []
         for j in range(b[0] + 1, b[1]):
             s = lines[j].strip()
-            if not s or s[0] in "{}":
+            if not s or s[0] in "{}" or re.match(r"(invariant|decreases|modifies|ensures|requires|reads)\b", s):
                 continue
-            n, e = indent(lines[j]), j
-            for q in range(j + 1, b[1]):
-                if not lines[q].strip():
+            n, e, depth = indent(lines[j]), j, braces(lines[j])
+            ended = depth == 0 and s.endswith((";", "}"))
+            for q in range(j + 1, b[1]):  # a statement goes on while a brace is open, or through a loop's clauses and body
+                t = lines[q].strip()
+                if not t:
                     continue
-                if indent(lines[q]) > n or indent(lines[q]) == n and not re.match(r"[A-Za-z_]", lines[q].strip()):  # "}", or a calc's "=="
-                    e = q
-                else:
+                if not (depth > 0 or not ended and (indent(lines[q]) > n or indent(lines[q]) == n and t.startswith("{"))):
                     break
-            if re.match(r"invariant\b", s):  # its loop's body opens at the loop's indent
-                clause("invariant", None, j, next((q for q in range(j + 1, b[1]) if lines[q] == " " * (n - 2) + "{"), j))
+                e, depth = q, depth + braces(lines[q])
+                ended = depth == 0 and t.endswith((";", "}"))
+            if re.match(r"(while|for)\b", s):
+                brace = next((q for q in range(j + 1, e + 1) if lines[q] == " " * n + "{"), None)
+                out += [("invariant", None, a, z) for a, z in clauses("invariant", j, brace)] if brace else []
                 continue
             text = "\n".join(lines[j:e + 1])
             kind = ("assert" if re.match(r"assert\b", s) else "calc" if re.match(r"calc\b", s) else

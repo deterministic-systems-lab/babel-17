@@ -96,8 +96,9 @@ with tempfile.TemporaryDirectory() as d:
         got = score(RF, right_with(before, proof))
         assert close(got, 0.40) and got["parts"] == [True, True, False], (proof, got)
     # A failure outside what can be dropped costs every part: a compiled :|, a subset type's constraint,
-    # a loop that may not end.
-    for proof in ["var k :| k == |a| && k == 1;", "var z: i64 := a[0] + 0x7fff_ffff_ffff_ffff;", "while true { }"]:
+    # a loop that may not end, or a compiled block after a dropped assert, which the assert doesn't take with it.
+    for proof in ["var k :| k == |a| && k == 1;", "var z: i64 := a[0] + 0x7fff_ffff_ffff_ffff;", "while true { }",
+                  "assert |a| == 1;\n  {\n    var z: i64 := a[0] + 0x7fff_ffff_ffff_ffff;\n  }"]:
         got = score(RF, right_with("", proof))
         assert close(got, 0.20) and got["parts"] == [False, False, False], (proof, got)
     # A failure of a dropped clause's well-formedness drops the clause, and 7 asserts that each fail only
@@ -118,6 +119,9 @@ with tempfile.TemporaryDirectory() as d:
         assert close(got, want), (body, got)
     got = score(SQ, "lemma bad(x: int) ensures x == 0 { }\n" + SQ_SIG + "{ bad(1); result := 0; }")
     assert close(got, 0.30), got
+    # A helper's ensures go together even where the printer reorders its clauses: y >= 0 goes with y == 1.
+    got = score(SQ, "method z() returns (y: int) ensures y >= 0 requires true ensures y == 1 { y := 0; }\n" + SQ_SIG + "{ result := z(); }")
+    assert close(got, 0.20), got
 
     # The right tier: a verified reply the port's spec says is wrong is a discrepancy and scores 0, and
     # one that runs out of time keeps 0.80.
