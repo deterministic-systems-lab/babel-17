@@ -88,6 +88,13 @@ REVIEWED = {
                                                   "near 3500"},
     "pool-dafny/vericoding/DA0244": {"ensures 1": SEQS, "ensures 2": SEQS},
     "pool-dafny/vericoding/DA0278": {"ensures 1": "compiled, ways has no memo, over 2 s for n near 100"},
+    "pool-dafny/vericoding/DA0456": {"ensures 2": SEQS, "ensures 3": SEQS},
+    "pool-dafny/vericoding/DA0476": dict.fromkeys(["ensures 1", "ensures 2"], "B17's interpreter runs out of depth on "
+                                                  "calculate_deposit past 1000 years"),
+    "pool-dafny/vericoding/DA0582": {"ensures 2": SEQS, "ensures 3": SEQS},
+    "pool-dafny/vericoding/DA0609": {"ensures 1": "compiled, binomial calls itself on two different pairs, over 2 s "
+                                                  "from k near 24"},
+    "pool-dafny/vericoding/DA0662": {"ensures 1": SEQS, "ensures 2": SEQS},
 }
 
 DRIVER = r'''
@@ -127,16 +134,16 @@ def b17(v):
         return {"tup": [b17(x) for x in v]}
     return v
 
+arity = {f: getattr(D, attr(f)).__code__.co_argcount for f in req["pre"]}  # before unknown(*a) stands in for any
 for f in req["undecided"]:  # first, so that a call outside its requires is still undefined
     def unknown(*a):
         raise Undecided
     setattr(D, attr(f), staticmethod(unknown))
-for f, pre in req["pre"].items():
-    def checked(*a, f=getattr(D, attr(f)), pre=getattr(D, attr(pre))):
-        if not pre(*a):
-            raise Undefined
-        return f(*a)
-    setattr(D, attr(f), staticmethod(checked))
+for f, pre in req["pre"].items():  # no f(*a), which takes C stack at each level of a recursion, and crashes
+    env = dict(f=getattr(D, attr(f)), pre=getattr(D, attr(pre)), Undefined=Undefined)
+    xs = ", ".join(f"x{i}" for i in range(arity[f]))
+    exec(f"def checked({xs}):\n    if not pre({xs}):\n        raise Undefined\n    return f({xs})", env)
+    setattr(D, attr(f), staticmethod(env["checked"]))
 
 def alarm(*_):
     raise Timeout
@@ -279,7 +286,8 @@ def run(text, cases, timeout, pre=None, undecided=()):
         req = {"cases": cases, "timeout": timeout, "pre": pre or {}, "undecided": list(undecided)}
         try:
             p = subprocess.run([sys.executable, "-I", f"{d}/drive.py", f"{d}/task-py", f"{d}/results"], input=json.dumps(req),
-                               capture_output=True, text=True, timeout=60 + 2 * timeout * len(cases))
+                               capture_output=True, text=True,
+                               timeout=min(60 + 2 * timeout * len(cases), 10**6))  # poll() takes at most 2^31 ms
             why = p.stderr.strip()[-200:]
         except subprocess.TimeoutExpired:
             why = "timed out"
