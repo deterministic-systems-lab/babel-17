@@ -295,7 +295,7 @@ def run(text, cases, timeout, pre=None, undecided=()):
         (Path(d) / "drive.py").write_text(DRIVER)
         req = {"cases": cases, "timeout": timeout, "pre": pre or {}, "undecided": list(undecided)}
         try:
-            p = subprocess.run([sys.executable, "-I", f"{d}/drive.py", f"{d}/task-py", f"{d}/results"], input=json.dumps(req),
+            p = subprocess.run([sys.executable, "-I", "-S", f"{d}/drive.py", f"{d}/task-py", f"{d}/results"], input=json.dumps(req),
                                capture_output=True, text=True,
                                timeout=min(60 + 2 * timeout * len(cases), 10**6))  # poll() takes at most 2^31 ms
             why = p.stderr.strip()[-200:]

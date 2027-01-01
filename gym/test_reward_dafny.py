@@ -134,9 +134,14 @@ with tempfile.TemporaryDirectory() as d:
     finally:
         D.TIME = time
     assert got["reward"] == 0.80 and {w[1] for w in got["triage"]} == {"limit"}, got
-    # A module named as one of Python's doesn't stand in for it, so the run goes on and is judged.
-    got = score(weak, "module fractions { }\n" + RF_SIG + "{ result := []; }")
-    assert got["reward"] == 0.0, got
+    # A module named as one of Python's would stand in for it, compiled, so it doesn't check; another name runs.
+    for mod, want in [("fractions", 0.05), ("Helpers", 0.90)]:
+        got = score(RF, f"module {mod} {{ function one(): int {{ 1 }} }}\n" + RF_SIG + f"{{ result := a[{mod}.one()..]; }}")
+        assert got["reward"] == want, (mod, got)
+    # The printer numbers each _ pattern in a comment, in the order it reads them, which moving a type changes.
+    got = score(RF, "datatype T = A | B {\n  function f(): int { match this case A => 1 case _ => 2 }\n}\n" + RF_SIG +
+                "{\n  match |a| {\n    case 0 => result := [];\n    case _ => result := a[1..];\n  }\n}\n")
+    assert got["reward"] == 0.90, got
 
     # Where the printer moves a declaration, the task's contract still goes on the top-level method: a copy
     # of it inside an empty type doesn't take it, so the real one keeps its own header and fails to splice.

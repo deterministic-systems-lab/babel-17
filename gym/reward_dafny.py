@@ -119,8 +119,12 @@ def layout(code):
         return None
     tp, tc = tokens(text), tokens(code)
     same = {}
-    for i, j, n in difflib.SequenceMatcher(None, [x for x, _ in tc], [x for x, _ in tp], autojunk=False).get_matching_blocks():
-        same.update((j + k, i + k) for k in range(n))
+    for _ in range(4):  # the printer moves declarations, top-level methods ahead of types, so match what's left again
+        left, free = [k for k in range(len(tp)) if k not in same], sorted(set(range(len(tc))) - set(same.values()))
+        blocks = difflib.SequenceMatcher(None, [tc[k][0] for k in free], [tp[k][0] for k in left], autojunk=False)
+        if not (blocks := [b for b in blocks.get_matching_blocks() if b.size]):
+            break
+        same.update((left[j + k], free[i + k]) for i, j, n in blocks for k in range(n))
     at, on = [m.start() for m in re.finditer("^", text, re.M)], {}  # each printed line's first and last token
     for k, (_, o) in enumerate(tp):
         j = bisect.bisect_right(at, o) - 1
@@ -145,8 +149,8 @@ def tokens(text):
 
 
 def same_program(a, b):
-    """Whether a and b parse, and to one program, as Dafny prints them."""
-    return (x := printed(a)) is not None and x == printed(b)
+    """Whether a and b parse, and to one program, as Dafny prints them, but for the comments it numbers _ with."""
+    return None not in (x := printed(a), y := printed(b)) and [t for t, _ in tokens(x)] == [t for t, _ in tokens(y)]
 
 
 def clause_end(tc, k, stop):
@@ -374,7 +378,10 @@ def score(t, code, key, split=S.SPLIT):
     if found is None:
         return out | {"reward": 0.0}
     lines, reply = found[1], splice(t, code, found)
-    if reply is None or h.violations(code) or any((m := DECL.match(x)) and body(lines, k) is None for k, x in enumerate(lines)):
+    python = set(re.findall(r"(?m)^(?:(?:abstract|replaceable)\s+)*module\s+(?:\{:[^}]*\}\s*)*([\w'?]+)", found[0]))
+    if reply is None or h.violations(code) or any((m := DECL.match(x)) and body(lines, k) is None for k, x in enumerate(lines)) \
+            or python & sys.stdlib_module_names:  # compiled, a module of Python's name would stand in for Python's
+
         return out | {"reward": 0.05}
     text = D.PRELUDE + t["preamble"] + reply
     with tempfile.TemporaryDirectory() as d:
