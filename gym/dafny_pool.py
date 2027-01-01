@@ -248,8 +248,8 @@ def same_type(a, b):
 
 
 def dafny(cmd, text, *opts, d=None):
-    """Dafny's errors on text, as (line, message, source, the lines of its related locations), and the
-    closing status. A translation's Python lands in d/task-py."""
+    """Dafny's errors on text, as (line, message, source, its related locations as (line, column), column),
+    and the closing status. A translation's Python lands in d/task-py."""
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(d or tmp) / "task.dfy"
         f.write_text(text)
@@ -263,12 +263,14 @@ def dafny(cmd, text, *opts, d=None):
             continue
         if j.get("type") == "diagnostic" and j["value"]["severity"] == 1:
             v = j["value"]
-            errs.append((v["location"]["range"]["start"]["line"], v["defaultFormatMessage"].split("\n")[0], v["source"],
-                         tuple(r["location"]["range"]["start"]["line"] for r in v.get("relatedInformation") or ())))
+            at = v["location"]["range"]["start"]
+            errs.append((at["line"], v["defaultFormatMessage"].split("\n")[0], v["source"],
+                         tuple((r["location"]["range"]["start"]["line"], r["location"]["range"]["start"]["character"])
+                               for r in v.get("relatedInformation") or ()), at["character"]))
         elif j.get("type") == "status":
             status = j["value"]
     if p.returncode and not errs and not re.search(r"(?<!\d)0 errors|did not attempt verification", status):  # a bad option, say
-        errs.append((0, (p.stdout + p.stderr).strip()[-200:], "Dafny", ()))
+        errs.append((0, (p.stdout + p.stderr).strip()[-200:], "Dafny", (), 0))
     return errs, status
 
 

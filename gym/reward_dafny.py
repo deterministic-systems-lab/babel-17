@@ -9,10 +9,11 @@ score() gives the highest tier the reply reaches:
     0.80  it verifies under the canonical seed and SEEDS shuffled ones, as D23's goals are
     0.90  verified, and compiled, right on each of the port's 25 held-out inputs within TIME seconds
 
-The reply is read as Dafny's parser reads it, printed in Dafny's own layout, a statement or clause a
-line, with each body's braces alone on lines of their own. After the prelude and the task's preamble,
-the task's signature, requires and ensures take the place of the posed method's, which keeps its own
-decreases, as B17 adds a reply's def to the frozen module (D98).
+After the prelude and the task's preamble, the task's signature, requires and ensures take the place of
+the posed method's, which keeps its own decreases, as B17 adds a reply's def to the frozen module (D98).
+Dafny verifies the reply's own text. Where its statements and clauses are is read off Dafny's printing of
+it, a statement or clause a line, whose tokens are matched to the reply's: the printing itself verifies
+differently, as the printer drops parentheses, which changes the solver's problem.
 
 The parts are the task's ensures clauses and, as one more, the reply's other goals. Dafny proves a goal
 after a failed one by assuming it, so each round verifies under every seed and drops every failure it
@@ -23,10 +24,10 @@ can, keeping each line where it was:
 - a loop invariant;
 - a helper's ensures clause, and the helper's other ensures with it;
 - a task's ensures clause.
-A failure takes the class of the innermost of these it's in, a failed postcondition the class of its
-clause. One in none of them, or whose message isn't a goal's (GOALS), costs every part. After ROUNDS
-rounds, every proof statement and loop invariant of the reply's that's left is dropped, and it's
-verified once more. A part counts when its clause is still there and the last verification has no
+A failure takes the class of the innermost of these it's in, by where Dafny reports it, and a failed
+postcondition the class of its clause. One in none of them, or whose message isn't a goal's (GOALS),
+costs every part. After ROUNDS rounds, every proof statement and loop invariant of the reply's that's
+left is dropped, and it's verified once more. A part counts when its clause is still there and the last verification has no
 error; the reply's other goals count when nothing of the reply's was dropped.
 
 On the right tier, the reply runs compiled to Python on the port's held-out inputs, the B17 task's,
@@ -34,6 +35,8 @@ and is judged as a B17 reply is: by the port's spec in B17's interpreter. A wron
 error on any input scores 0. Otherwise running out of time or stack, a clause the interpreter can't
 decide, or a reply that doesn't compile keep 0.80. Each is recorded for triage.
 """
+import bisect
+import difflib
 import os
 import platform
 import re
@@ -56,8 +59,11 @@ import syntax
 # The verifier, pinned (D128): a score under another Dafny or solver refuses to start.
 VERSION, SOLVER = "4.11.0", "Z3 version 5.3.2 - 64 bit"
 ROUNDS = 5
-DECL = re.compile(r"( *)((?:ghost|static|opaque|twostate|least|greatest)\s+)*(method|lemma|function|predicate|constructor)\s+"
+DECL = re.compile(r"( *)((?:(?:ghost|static|opaque|twostate|least|greatest)\s+)*)(method|lemma|function|predicate|constructor)\s+"
                   r"(?:\{:[^}]*\}\s*)*([\w'?]+)")
+CLAUSES = {"requires", "ensures", "decreases", "modifies", "reads", "invariant"}
+TOKEN = re.compile(r'\s+|//[^\n]*|@"(?:""|[^"])*"|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])\'|[A-Za-z_?][\w\'?]*|\d\w*'
+                   r'|:=|:\||::|<==>|==>|<==|==|!=|<=|>=|&&|\|\||\.\.|=>|.', re.S)
 # The messages of Dafny 4.11's goals, whose failures take the class of where they are.
 GOALS = re.compile("|".join([
     r"assertion might not hold", r"a postcondition could not be proved", r"this loop invariant could not be proved",
@@ -94,45 +100,101 @@ def body(lines, k):
     return j, lines.index(" " * n + "}", j)
 
 
-def splice(t, reply):
-    """The program a reply is checked as, or None where the reply has no top-level method of the posed
-    name with a body, or more than one."""
-    lines = reply.split("\n")
-    at = [k for k, x in enumerate(lines) if re.match(rf"method\s+(\{{:[^}}]*\}}\s*)*{t['name']}\s*[(<]", x)]
-    if len(at) != 1 or (b := body(lines, at[0])) is None:
+def layout(code):
+    """code as Dafny's parser reads it: its printing's lines, and for each printed token, by its index, the index
+    of the same token of code, where the two agree. The printer drops parentheses it finds redundant, so the
+    verifier sees code itself, and the printing only shows where its statements and clauses are. None where
+    code doesn't parse."""
+    text = printed(code)
+    if text is None:
         return None
-    keep = [x for kind, a, z in clauses(lines, at[0], b[0]) if kind == "decreases" for x in lines[a:z + 1]]
-    return D.PRELUDE + t["preamble"] + "\n".join(lines[:at[0]] + t["signature"].rstrip("\n").split("\n") + keep + lines[b[0]:])
+    tp, tc = tokens(text), tokens(code)
+    same = {}
+    for i, j, n in difflib.SequenceMatcher(None, [x for x, _ in tc], [x for x, _ in tp], autojunk=False).get_matching_blocks():
+        same.update((j + k, i + k) for k in range(n))
+    lines, at, ends = text.split("\n"), [], []
+    for x in lines:
+        at.append(ends[-1] + 1 if ends else 0)
+        ends.append(at[-1] + len(x))
+    on = {}  # each printed line's first and last token
+    for k, (_, o) in enumerate(tp):
+        j = bisect.bisect_right(at, o) - 1
+        on[j] = (on.get(j, (k, k))[0], k)
+    return lines, tc, lambda line, last=False: same.get(on[line][last]) if line in on else None
 
 
-def clauses(lines, k, end):
-    """The clauses of the declaration at line k, whose header ends before line end: (keyword, first line, last)."""
-    out, n = [], indent(lines[k]) + 2
-    for j in range(k + 1, end):
-        if indent(lines[j]) == n and (m := re.match(r" *(requires|ensures|decreases|modifies|reads)\b", lines[j])):
-            out.append([m.group(1), j, j])
-        elif out and lines[j].strip():
-            out[-1][2] = j
+def tokens(text):
+    """Dafny's tokens in text, as (token, offset), without whitespace or comments, block comments nested."""
+    out, i = [], 0
+    while i < len(text):
+        if text.startswith("/*", i):
+            depth, i = 1, i + 2
+            while depth and i < len(text):
+                depth, i = (depth + (1 if text[i] == "/" else -1), i + 2) if text.startswith(("/*", "*/"), i) else (depth, i + 1)
+            continue
+        t = TOKEN.match(text, i).group()
+        if not t.isspace() and not t.startswith("//"):
+            out.append((t, i))
+        i += len(t)
     return out
 
 
-def model(lines, off, name):
-    """What a failure in the reply, from line off, can take its class from, each as (first line, last line),
-    from 0: the posed method's ensures clauses, in order; each helper's ensures, by its line; the proof
-    statements, with their kinds; and the loop invariants."""
-    lemmas = {m.group(4) for x in lines if (m := DECL.match(x)) and (m.group(3) == "lemma" or m.group(2) and "ghost" in m.group(2))}
-    task, helpers, stmts, invs = [], {}, [], []
-    for k in range(off, len(lines)):
-        if not (m := DECL.match(lines[k])) or (b := body(lines, k)) is None:
+def clause_end(tc, k, stop):
+    """Where the clause whose keyword is token k ends, before the next clause at its depth or token stop."""
+    depth = 0
+    for j in range(k + 1, stop):
+        x = tc[j][0]
+        if depth == 0 and x in CLAUSES:
+            break
+        depth += (x in "([{") - (x in ")]}")
+    else:
+        j = stop
+    return tc[j - 1][1] + len(tc[j - 1][0])
+
+
+def splice(t, code, found):
+    """The reply code, laid out as found, with its posed method's signature, requires, modifies and ensures the
+    task's, and its decreases its own, or None where it has no top-level method of the posed name with a body,
+    or more than one."""
+    lines, tc, where = found
+    at = [k for k, x in enumerate(lines) if re.match(rf"method\s+(\{{:[^}}]*\}}\s*)*{t['name']}\s*[(<]", x)]
+    if len(at) != 1 or (b := body(lines, at[0])) is None or None in (m := where(at[0]), brace := where(b[0])):
+        return None
+    keep = [code[tc[k][1]:clause_end(tc, k, brace)] for k in range(m, brace) if tc[k][0] == "decreases" and
+            sum((x in "([{") - (x in ")]}") for x, _ in tc[m:k]) == 0]
+    sig = "".join(x + "\n" for x in t["signature"].rstrip("\n").split("\n") if not re.match(r"  decreases\b", x))
+    return code[:tc[m][1]] + sig + "".join(f"  {x}\n" for x in keep) + code[tc[brace][1]:]
+
+
+def model(code, name):
+    """What a failure in code, a spliced reply, can take its class from, each as (kind, key, start, end), offsets
+    into code: each of the posed method's ensures clauses ("task", its index), each helper's ("helper", its
+    line), each proof statement ("stmt", its kind) and each loop invariant ("invariant", None). None where code
+    doesn't parse."""
+    if (found := layout(code)) is None:
+        return None
+    lines, tc, where = found
+    decls = [m for x in lines if (m := DECL.match(x))]
+    ghosts = {m.group(4) for m in decls if m.group(3) == "lemma" or "ghost" in m.group(2)}
+    lemmas = ghosts - {m.group(4) for m in decls if m.group(3) in ("method", "constructor") and "ghost" not in m.group(2)}
+    out = []
+
+    def clause(kind, key, line, brace):
+        k, stop = where(line), where(brace)
+        if None not in (k, stop) and tc[k][0] in CLAUSES:
+            out.append((kind, key, tc[k][1], clause_end(tc, k, stop)))
+
+    for k, x in enumerate(lines):
+        if not (m := DECL.match(x)) or (b := body(lines, k)) is None:
             continue
-        spans = [(a, z) for kind, a, z in clauses(lines, k, b[0]) if kind == "ensures"]
-        if m.group(1) == "" and m.group(3) == "method" and m.group(4) == name:
-            task = spans
-        elif spans:
-            helpers[k] = spans
+        posed = m.group(1) == "" and m.group(3) == "method" and m.group(4) == name
+        ens = [j for j in range(k + 1, b[0]) if re.match(" " * (len(m.group(1)) + 2) + r"ensures\b", lines[j])]
+        for n, j in enumerate(ens):
+            clause("task" if posed else "helper", n if posed else k, j, b[0])
         if m.group(3) in ("function", "predicate"):
             continue
-        ghost = m.group(3) == "lemma" or bool(m.group(2) and "ghost" in m.group(2))
+        ghost = m.group(3) == "lemma" or "ghost" in m.group(2)
+        stmts = []
         for j in range(b[0] + 1, b[1]):
             s = lines[j].strip()
             if not s or s[0] in "{}":
@@ -141,58 +203,55 @@ def model(lines, off, name):
             for q in range(j + 1, b[1]):
                 if not lines[q].strip():
                     continue
-                if indent(lines[q]) > n or indent(lines[q]) == n and lines[q].strip()[0] in "{}":
+                if indent(lines[q]) > n or indent(lines[q]) == n and not re.match(r"[A-Za-z_]", lines[q].strip()):  # "}", or a calc's "=="
                     e = q
                 else:
                     break
+            if re.match(r"invariant\b", s):  # its loop's body opens at the loop's indent
+                clause("invariant", None, j, next((q for q in range(j + 1, b[1]) if lines[q] == " " * (n - 2) + "{"), j))
+                continue
             text = "\n".join(lines[j:e + 1])
             kind = ("assert" if re.match(r"assert\b", s) else "calc" if re.match(r"calc\b", s) else
                     "forall" if re.match(r"forall\b", s) and ":=" not in text and
                     any(re.match(" " * (n + 2) + r"ensures\b", x) for x in lines[j + 1:e + 1]) else
                     "call" if (c := re.fullmatch(r"([\w'?.]+)(?:<.*>)?\(.*\);", s)) and c.group(1).split(".")[-1] in lemmas else
                     "such" if ":|" in text and (s.startswith("ghost var") or s.startswith("var") and
-                                                (ghost or any(a < j <= z for a, z, _ in stmts))) else
-                    "invariant" if re.match(r"invariant\b", s) else None)
-            if kind == "invariant":
-                invs.append((j, j))
-            elif kind:
-                stmts.append((j, e, kind))
-    return task, helpers, stmts, invs
+                                                (ghost or any(a < j <= z for a, z in stmts))) else None)
+            if kind and None not in (a := where(j), z := where(e, True)):
+                stmts.append((j, e))
+                out.append(("stmt", kind, tc[a][1], tc[z][1] + len(tc[z][0])))
+    return out
 
 
-def owner(m, e):
-    """What the failure e takes its class from: ("task", k), ("helper", line), ("stmt", (first, last, kind))
-    or ("invariant", line); None if it costs every part."""
-    line, message, source, related = e
-    if source != "Verifier" or not GOALS.search(message):
+def owner(items, e, starts):
+    """The item of items that the failure e takes its class from, or None if it costs every part. starts holds
+    each line's offset, less the reply's, in the program verified."""
+    line, message, source, related, col = e
+    if source != "Verifier" or not GOALS.search(message) or line < 1:
         return None
-    task, helpers, stmts, invs = m
-    post = message.startswith("a postcondition could not be proved")  # at a return path: its clause is what failed
-    at = [x - 1 for x in (related if post else (line,))]
-    found = [(a, ("task", k)) for k, (a, z) in enumerate(task) for x in at if a <= x <= z]
-    found += [(a, ("helper", k)) for k, spans in helpers.items() for a, z in spans for x in at if a <= x <= z]
-    if post:
-        return found[0][1] if found else None
-    found += [(a, ("stmt", (a, z, kind))) for a, z, kind in stmts if a <= line - 1 <= z]
-    found += [(a, ("invariant", a)) for a, _ in invs if a == line - 1]
-    return max(found, key=lambda f: f[0])[1] if found else None
+    if message.startswith("a postcondition could not be proved"):  # at a return path: its clause is what failed
+        at = [starts[x - 1] + c for x, c in related if x >= 1]
+        return next((it for it in items if it[0] in ("task", "helper") and any(it[2] <= x < it[3] for x in at)), None)
+    x = starts[line - 1] + col
+    return max((it for it in items if it[2] <= x < it[3]), key=lambda it: it[2], default=None)
 
 
-def drop(lines, m, what):
-    """Drops what from lines, in place, keeping every line where it was."""
-    kind, key = what
-    spans = [m[0][key]] if kind == "task" else m[1][key] if kind == "helper" else [key[:2]] if kind == "stmt" else [(key, key)]
-    for a, z in spans:
-        lead = " " * indent(lines[a])
-        if kind == "stmt" and key[2] == "such":
-            text = "\n".join(lines[a:z + 1])
+def drop(code, found, items):
+    """code with each item of found dropped, a helper's ensures together, each in place and keeping its lines."""
+    todo = {it for it in items if it[0] == "helper" and it[1] in {f[1] for f in found if f[0] == "helper"}} | set(found)
+    todo = [it for it in todo if not any(o != it and o[2] <= it[2] and it[3] <= o[3] for o in todo)]  # one inside another goes with it
+    for kind, key, a, z in sorted(todo, key=lambda it: -it[2]):
+        text = code[a:z]
+        keep = "\n" * text.count("\n")
+        if key == "such":  # its variable keeps its type, inferred from the condition, whose well-formedness rests on false
             i, j = text.index(":|"), text.rindex(";")
-            lines[a:z + 1] = (text[:i + 2] + " true || (" + text[i + 2:j].strip(" ") + ")" + text[j:]).split("\n")
-            continue
-        first = (f"{lead}ensures true" if kind in ("task", "helper") else f"{lead}invariant true" if kind == "invariant" else
-                 lead + "assert " + (re.match(r" *assert\s+(?:\{:[^}]*\}\s*)*([\w'?]+\s*:(?![:|=]))?", lines[a]).group(1) or "") + "true;"
-                 if key[2] == "assert" else "")
-        lines[a:z + 1] = [first] + [""] * (z - a)
+            new = text[:i + 2] + " true || (" + text[i + 2:j] + ")" + text[j:]
+        else:
+            new = ("ensures true" if kind in ("task", "helper") else "invariant true" if kind == "invariant" else
+                   "assert " + (re.match(r"assert\b\s*(?:\{:[^}]*\}\s*)*([\w'?]+\s*:(?![:|=]))?", text).group(1) or "") + "true;"
+                   if key == "assert" else "") + keep
+        code = code[:a] + new + code[z:]
+    return code
 
 
 def verify(text):
@@ -202,39 +261,34 @@ def verify(text):
             errs, status = D.dafny("verify", text, "--error-limit", "0", *h.DAFNY[2:],
                                    *([] if seed is None else ["--boogie", f"/randomSeed:{seed}"]))
         except subprocess.TimeoutExpired:
-            return [(0, "timed out", "Dafny", ())]
-        return errs or ([] if re.search(r"verified, 0 errors\s*$", status) else [(0, status.strip()[-200:], "Dafny", ())])
+            return [(0, "timed out", "Dafny", (), 0)]
+        return errs or ([] if re.search(r"verified, 0 errors\s*$", status) else [(0, status.strip()[-200:], "Dafny", (), 0)])
     with ThreadPoolExecutor(4) as ex:
         return sorted({e for errs in ex.map(run, [None, *range(1, D.SEEDS + 1)]) for e in errs})
 
 
-def parts(t, text, errs):
-    """Whether each part counts, the task's ensures clauses in order and then the reply's other goals, and
-    how many times the reply was verified."""
-    lines, off = text.split("\n"), (D.PRELUDE + t["preamble"]).count("\n")
+def parts(t, code, errs):
+    """Whether each part counts, the task's ensures clauses in order and then the reply's other goals, and how
+    many times the reply was verified. code is the spliced reply, and errs its errors."""
+    base = D.PRELUDE + t["preamble"]
+    line_starts = lambda c: [m.start() - len(base) for m in re.finditer("^", base + c, re.M)]
     gone, mine, runs = set(), False, 1
     for k in range(ROUNDS):
         if k:
-            errs, runs = verify("\n".join(lines)), runs + 1
-        if not errs:
+            errs, runs = verify(base + code), runs + 1
+        if not errs or (items := model(code, t["name"])) is None:
             break
-        m = model(lines, off, t["name"])
-        found = {owner(m, e) for e in errs}
+        found = {owner(items, e, line_starts(code)) for e in errs}
         if None in found:  # a failure that costs every part
             break
-        for what in sorted(found, key=lambda w: -w[1][0] if w[0] == "stmt" else 0):  # a statement inside another first
-            drop(lines, m, what)
-            gone |= {what[1]} if what[0] == "task" else set()
-            mine |= what[0] != "task"
+        code = drop(code, found, items)
+        gone |= {it[1] for it in found if it[0] == "task"}
+        mine |= any(it[0] != "task" for it in found)
     else:
-        m = model(lines, off, t["name"])
-        for a, z, kind in sorted(m[2], reverse=True):
-            drop(lines, m, ("stmt", (a, z, kind)))
-        for a, _ in m[3]:
-            drop(lines, m, ("invariant", a))
-        mine |= bool(m[2] or m[3])
-        errs, runs = verify("\n".join(lines)), runs + 1
-    n = len(model(lines, off, t["name"])[0])
+        rest = [it for it in model(code, t["name"]) or () if it[0] in ("stmt", "invariant")]
+        code, mine = drop(code, rest, rest), mine or bool(rest)
+        errs, runs = verify(base + code), runs + 1
+    n = sum(1 for k, _ in D.items(t["signature"])[0]["clauses"] if k == "ensures")
     return [not errs and k not in gone for k in range(n)] + [not errs and not mine], runs
 
 
@@ -279,20 +333,20 @@ def score(t, code, key, split=S.SPLIT):
                         "options": [D.REFRESH, *h.DAFNY[2:]]},
            "target": f"python {platform.python_version()}",
            "machine": f"{platform.platform()} {platform.machine()}, {os.cpu_count()} cores"}
-    reply = None if code is None else printed(code)
-    if reply is None:
+    found = None if code is None else layout(code)
+    if found is None:
         return out | {"reward": 0.0}
-    text = splice(t, reply)
-    bodyless = [m.group(4) for k, x in enumerate(reply.split("\n")) if (m := DECL.match(x)) and body(reply.split("\n"), k) is None]
-    if text is None or h.violations(code) or bodyless:
+    lines, reply = found[0], splice(t, code, found)
+    if reply is None or h.violations(code) or any((m := DECL.match(x)) and body(lines, k) is None for k, x in enumerate(lines)):
         return out | {"reward": 0.05}
+    text = D.PRELUDE + t["preamble"] + reply
     with tempfile.TemporaryDirectory() as d:
         Path(d, "task.dfy").write_text(text)
         p = subprocess.run(["dafny", "audit", D.REFRESH, "task.dfy"], capture_output=True, text=True, timeout=600, cwd=d)
     if p.returncode or not re.search(r"completed with 0 findings", p.stdout):  # it doesn't resolve, or has an axiom
         return out | {"reward": 0.05}
     if errs := verify(text):
-        counts, runs = parts(t, text, errs)
+        counts, runs = parts(t, reply, errs)
         return out | {"reward": 0.20 + 0.30 * sum(counts) / len(counts), "parts": counts, "verifications": runs}
     n = len(I._clauses(next(it for it in frozen.items[3:] if it.items[0].text == "spec" and it.items[1].text == t["name"]), "returns"))
     wrong, times = triage(t, frozen, text, cases, n)
