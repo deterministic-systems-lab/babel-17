@@ -13,7 +13,9 @@ After the prelude and the task's preamble, the task's signature, requires and en
 the posed method's, which keeps its own decreases, as B17 adds a reply's def to the frozen module (D98).
 Dafny verifies the reply's own text. Where its statements and clauses are is read off Dafny's printing of
 it, a statement or clause a line, whose tokens are matched to the reply's: the printing itself verifies
-differently, as the printer drops parentheses, which changes the solver's problem.
+differently, as the printer drops parentheses, which changes the solver's problem. The printer also moves
+declarations, so a match can land on a copy: each splice and drop must give the program the same change
+to the printing gives, as Dafny prints both, or the reply fails to splice, or loses every part.
 
 The parts are the task's ensures clauses and, as one more, the reply's other goals. Dafny proves a goal
 after a failed one by assuming it, so each round verifies under every seed and drops every failure it
@@ -27,8 +29,8 @@ can, keeping each line where it was:
 A failure takes the class of the innermost of these it's in, by where Dafny reports it, and a failed
 postcondition the class of its clause. One in none of them, or whose message isn't a goal's (GOALS),
 costs every part. After ROUNDS rounds, every proof statement and loop invariant of the reply's that's
-left is dropped, and it's verified once more. A part counts when its clause is still there and the last verification has no
-error; the reply's other goals count when nothing of the reply's was dropped.
+left is dropped, and it's verified once more. A part counts when its clause is still there and the last
+verification has no error; the reply's other goals count when nothing of the reply's was dropped.
 
 On the right tier, the reply runs compiled to Python on the port's held-out inputs, the B17 task's,
 and is judged as a B17 reply is: by the port's spec in B17's interpreter. A wrong result or a runtime
@@ -57,10 +59,17 @@ import interp as I
 import syntax
 
 # The verifier, pinned (D128): a score under another Dafny or solver refuses to start.
-VERSION, SOLVER = "4.11.0", "Z3 version 5.3.2 - 64 bit"
+VERSION, SOLVER, TARGET = "4.11.0", "Z3 version 5.3.2 - 64 bit", "python 3.11"
 ROUNDS = 5
-DECL = re.compile(r"( *)((?:(?:ghost|static|opaque|twostate|least|greatest)\s+)*)(method|lemma|function|predicate|constructor)\s+"
-                  r"(?:\{:[^}]*\}\s*)*([\w'?]+)")
+OPTIONS = ["--error-limit", "0", "--allow-warnings"]  # a warning, a deprecated ";" say, doesn't fail a reply
+DECL = re.compile(r"( *)(?:@\w+(?:\([^()]*\))?\s*)*((?:(?:ghost|static|opaque|twostate|least|greatest)\s+)*)"
+                  r"(method|lemma|function|predicate|constructor)\s+(?:\{:[^}]*\}\s*)*([\w'?]+)")
+
+
+def kw(words):
+    """A regex for any of words as a keyword: Dafny's identifiers may go on with ' or ?, so assert' is a name."""
+    return rf"(?:{words})(?![\w'?])"
+
 CLAUSES = {"requires", "ensures", "decreases", "modifies", "reads", "invariant"}
 TOKEN = re.compile(r'\s+|//[^\n]*|@"(?:""|[^"])*"|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])\'|[A-Za-z_?][\w\'?]*|\d\w*'
                    r'|:=|:\||::|<==>|==>|<==|==|!=|<=|>=|&&|\|\||\.\.|=>|.', re.S)
@@ -101,10 +110,10 @@ def body(lines, k):
 
 
 def layout(code):
-    """code as Dafny's parser reads it: its printing's lines, and for each printed token, by its index, the index
-    of the same token of code, where the two agree. The printer drops parentheses it finds redundant, so the
-    verifier sees code itself, and the printing only shows where its statements and clauses are. None where
-    code doesn't parse."""
+    """code as Dafny's parser reads it: its printing, the printing's lines and tokens, code's tokens, each printed
+    line's first and last token, and for each printed token, by its index, the index of the same token of code,
+    where the two agree. The printer drops parentheses it finds redundant, so the verifier sees code itself, and
+    the printing only shows where its statements and clauses are. None where code doesn't parse."""
     text = printed(code)
     if text is None:
         return None
@@ -116,7 +125,7 @@ def layout(code):
     for k, (_, o) in enumerate(tp):
         j = bisect.bisect_right(at, o) - 1
         on[j] = (on.get(j, (k, k))[0], k)
-    return text.split("\n"), tc, lambda line, last=False: same.get(on[line][last]) if line in on else None
+    return text, text.split("\n"), tp, tc, on, same
 
 
 def tokens(text):
@@ -135,8 +144,13 @@ def tokens(text):
     return out
 
 
+def same_program(a, b):
+    """Whether a and b parse, and to one program, as Dafny prints them."""
+    return (x := printed(a)) is not None and x == printed(b)
+
+
 def clause_end(tc, k, stop):
-    """Where the clause whose keyword is token k ends, before the next clause at its depth or token stop."""
+    """Where the clause whose keyword is token k of tc ends, before the next clause at its depth or token stop."""
     depth = 0
     for j in range(k + 1, stop):
         x = tc[j][0]
@@ -151,41 +165,53 @@ def clause_end(tc, k, stop):
 def splice(t, code, found):
     """The reply code, laid out as found, with its posed method's signature, requires, modifies and ensures the
     task's, and its decreases its own, or None where it has no top-level method of the posed name with a body,
-    or more than one."""
-    lines, tc, where = found
-    at = [k for k, x in enumerate(lines) if re.match(rf"method\s+(\{{:[^}}]*\}}\s*)*{t['name']}\s*[(<]", x)]
-    if len(at) != 1 or (b := body(lines, at[0])) is None or None in (m := where(at[0]), brace := where(b[0])):
+    or more than one. The same change to code's printing must give the same program, so that it's the posed
+    method that changed, whatever the printer moved."""
+    text, lines, tp, tc, on, same = found
+    at = [k for k, x in enumerate(lines) if (m := DECL.match(x)) and m.group(1) == m.group(2) == "" and
+          m.group(3) == "method" and m.group(4) == t["name"]]
+    if len(at) != 1 or (b := body(lines, at[0])) is None:
         return None
-    keep = [code[tc[k][1]:clause_end(tc, k, brace)] for k in range(m, brace) if tc[k][0] == "decreases" and
-            sum((x in "([{") - (x in ")]}") for x, _ in tc[m:k]) == 0]
+    pm, pb = next(k for k in range(on[at[0]][0], on[at[0]][1] + 1) if tp[k][0] == "method"), on[b[0]][0]
+    if None in (m := same.get(pm), brace := same.get(pb)):
+        return None
     sig = "".join(x + "\n" for x in t["signature"].rstrip("\n").split("\n") if not re.match(r"  decreases\b", x))
-    return code[:tc[m][1]] + sig + "".join(f"  {x}\n" for x in keep) + code[tc[brace][1]:]
+
+    def put(toks, src, a, z):  # the signature in place of the header from token a to z, with its decreases
+        keep = [src[toks[k][1]:clause_end(toks, k, z)] for k in range(a, z) if toks[k][0] == "decreases" and
+                sum((x in "([{") - (x in ")]}") for x, _ in toks[a:k]) == 0]
+        return src[:toks[a][1]] + sig + "".join(f"  {x}\n" for x in keep) + src[toks[z][1]:]
+    reply = put(tc, code, m, brace)
+    return reply if same_program(reply, put(tp, text, pm, pb)) else None
 
 
-def model(code, name):
-    """What a failure in code, a spliced reply, can take its class from, each as (kind, key, start, end), offsets
-    into code: each of the posed method's ensures clauses ("task", its index), each helper's ("helper", its
-    line), each proof statement ("stmt", its kind) and each loop invariant ("invariant", None). Statements are
-    read off the printing; clauses from code's own tokens, between a header's first token and its body's brace,
-    since the printer may reorder them. None where code doesn't parse."""
+def model(code, name, lemmas=()):
+    """What a failure in code, a spliced reply, can take its class from, each as (kind, key, start, end, pstart,
+    pend), offsets into code and into its printing: each of the posed method's ensures clauses ("task", its
+    index), each helper's ("helper", its line), each proof statement ("stmt", its kind) and each loop invariant
+    ("invariant", None), with code's printing. Statements are read off the printing; clauses from the tokens of
+    code and of its printing, between a header's first token and its body's brace, since the printer may
+    reorder them. lemmas are the prelude's and preamble's lemmas. None where code doesn't parse."""
     if (found := layout(code)) is None:
         return None
-    lines, tc, where = found
+    text, lines, tp, tc, on, same = found
     decls = [m for x in lines if (m := DECL.match(x))]
-    ghosts = {m.group(4) for m in decls if m.group(3) == "lemma" or "ghost" in m.group(2)}
+    ghosts = {m.group(4) for m in decls if m.group(3) == "lemma" or "ghost" in m.group(2)} | set(lemmas)
     lemmas = ghosts - {m.group(4) for m in decls if m.group(3) in ("method", "constructor") and "ghost" not in m.group(2)}
     out = []
 
-    def clauses(word, head, brace):  # code's clauses of kind word in the header from printed line head to brace
-        a, z = where(head), where(brace)
-        if None in (a, z):
-            return []
+    def scan(toks, word, a, z):  # the clauses of kind word at depth 0 from token a to z, as offsets
         depth, found = 0, []
         for k in range(a, z):
-            if depth == 0 and tc[k][0] == word:
-                found.append((tc[k][1], clause_end(tc, k, z)))
-            depth += (tc[k][0] in "([{") - (tc[k][0] in ")]}")
+            if depth == 0 and toks[k][0] == word:
+                found.append((toks[k][1], clause_end(toks, k, z)))
+            depth += (toks[k][0] in "([{") - (toks[k][0] in ")]}")
         return found
+
+    def clauses(word, head, brace):  # in the header from printed line head to brace, in code and its printing
+        a, z = same.get(on[head][0]), same.get(on[brace][0])
+        mine, its = [] if None in (a, z) else scan(tc, word, a, z), scan(tp, word, on[head][0], on[brace][0])
+        return [x + y for x, y in zip(mine, its)] if len(mine) == len(its) else []
 
     def braces(line):
         return sum((x == "{") - (x == "}") for x, _ in tokens(line))
@@ -193,15 +219,15 @@ def model(code, name):
     for k, x in enumerate(lines):
         if not (m := DECL.match(x)) or (b := body(lines, k)) is None:
             continue
-        posed = m.group(1) == "" and m.group(3) == "method" and m.group(4) == name
-        out += [("task" if posed else "helper", n if posed else k, a, z) for n, (a, z) in enumerate(clauses("ensures", k, b[0]))]
+        posed = m.group(1) == m.group(2) == "" and m.group(3) == "method" and m.group(4) == name
+        out += [("task" if posed else "helper", n if posed else k, *c) for n, c in enumerate(clauses("ensures", k, b[0]))]
         if m.group(3) in ("function", "predicate"):
             continue
         ghost = m.group(3) == "lemma" or "ghost" in m.group(2)
         stmts = []
         for j in range(b[0] + 1, b[1]):
             s = lines[j].strip()
-            if not s or s[0] in "{}" or re.match(r"(invariant|decreases|modifies|ensures|requires|reads)\b", s):
+            if not s or s[0] in "{}" or re.match(kw("invariant|decreases|modifies|ensures|requires|reads"), s):
                 continue
             n, e, depth = indent(lines[j]), j, braces(lines[j])
             ended = depth == 0 and s.endswith((";", "}"))
@@ -213,21 +239,22 @@ def model(code, name):
                     break
                 e, depth = q, depth + braces(lines[q])
                 ended = depth == 0 and t.endswith((";", "}"))
-            if re.match(r"(while|for)\b", s):
+            if re.match(kw("while|for"), s):
                 brace = next((q for q in range(j + 1, e + 1) if lines[q] == " " * n + "{"), None)
-                out += [("invariant", None, a, z) for a, z in clauses("invariant", j, brace)] if brace else []
+                out += [("invariant", None, *c) for c in clauses("invariant", j, brace)] if brace else []
                 continue
-            text = "\n".join(lines[j:e + 1])
-            kind = ("assert" if re.match(r"assert\b", s) else "calc" if re.match(r"calc\b", s) else
-                    "forall" if re.match(r"forall\b", s) and ":=" not in text and
-                    any(re.match(" " * (n + 2) + r"ensures\b", x) for x in lines[j + 1:e + 1]) else
+            whole = "\n".join(lines[j:e + 1])
+            inside = ghost or any(a < j <= z for a, z in stmts)  # ghost code: a lemma's, or a proof statement's
+            kind = ("assert" if re.match(kw("assert"), s) else "calc" if re.match(kw("calc"), s) else
+                    "forall" if re.match(kw("forall"), s) and ":=" not in whole and
+                    any(re.match(" " * (n + 2) + kw("ensures"), x) for x in lines[j + 1:e + 1]) else
                     "call" if (c := re.fullmatch(r"([\w'?.]+)(?:<.*>)?\(.*\);", s)) and c.group(1).split(".")[-1] in lemmas else
-                    "such" if ":|" in text and (s.startswith("ghost var") or s.startswith("var") and
-                                                (ghost or any(a < j <= z for a, z in stmts))) else None)
-            if kind and None not in (a := where(j), z := where(e, True)):
+                    "such" if e == j and ":|" in s and (re.match(r"ghost\s+var(?![\w'?])", s) or inside and
+                                                        re.match(r"(var(?![\w'?])|[\w'?.]+\s*(,\s*[\w'?.]+\s*)*:\|)", s)) else None)
+            if kind and None not in (a := same.get(on[j][0]), z := same.get(on[e][1])):
                 stmts.append((j, e))
-                out.append(("stmt", kind, tc[a][1], tc[z][1] + len(tc[z][0])))
-    return out
+                out.append(("stmt", kind, tc[a][1], tc[z][1] + len(tc[z][0]), tp[on[j][0]][1], tp[on[e][1]][1] + len(tp[on[e][1]][0])))
+    return out, text
 
 
 def owner(items, e, starts):
@@ -243,11 +270,13 @@ def owner(items, e, starts):
     return max((it for it in items if it[2] <= x < it[3]), key=lambda it: it[2], default=None)
 
 
-def drop(code, found, items):
-    """code with each item of found dropped, a helper's ensures together, each in place and keeping its lines."""
+def drop(code, found, items, at=2):
+    """code with each item of found dropped, a helper's ensures together, each in place and keeping its lines.
+    The items' offsets into code are it[at] and it[at + 1]: at is 4 for code's printing."""
     todo = {it for it in items if it[0] == "helper" and it[1] in {f[1] for f in found if f[0] == "helper"}} | set(found)
-    todo = [it for it in todo if not any(o != it and o[2] <= it[2] and it[3] <= o[3] for o in todo)]  # one inside another goes with it
-    for kind, key, a, z in sorted(todo, key=lambda it: -it[2]):
+    todo = [it for it in todo if not any(o != it and o[at] <= it[at] and it[at + 1] <= o[at + 1] for o in todo)]  # one inside another goes with it
+    for it in sorted(todo, key=lambda it: -it[at]):
+        kind, key, a, z = it[0], it[1], it[at], it[at + 1]
         text = code[a:z]
         keep = "\n" * text.count("\n")
         if key == "such":  # its variable keeps its type, inferred from the condition, whose well-formedness rests on false
@@ -255,7 +284,7 @@ def drop(code, found, items):
             new = text[:i + 2] + " true || (" + text[i + 2:j] + ")" + text[j:]
         else:
             new = ("ensures true" if kind in ("task", "helper") else "invariant true" if kind == "invariant" else
-                   "assert " + (re.match(r"assert\b\s*(?:\{:[^}]*\}\s*)*([\w'?]+\s*:(?![:|=]))?", text).group(1) or "") + "true;"
+                   "assert " + (re.match(r"assert(?![\w'?])\s*(?:\{:[^}]*\}\s*)*([\w'?]+\s*:(?![:|=]))?", text).group(1) or "") + "true;"
                    if key == "assert" else "") + keep
         code = code[:a] + new + code[z:]
     return code
@@ -265,7 +294,7 @@ def verify(text):
     """Dafny's errors on text under the canonical seed and SEEDS shuffled ones, each error once."""
     def run(seed):
         try:
-            errs, status = D.dafny("verify", text, "--error-limit", "0", *h.DAFNY[2:],
+            errs, status = D.dafny("verify", text, *OPTIONS, *h.DAFNY[2:],
                                    *([] if seed is None else ["--boogie", f"/randomSeed:{seed}"]))
         except subprocess.TimeoutExpired:
             return [(0, "timed out", "Dafny", (), 0)]
@@ -279,22 +308,22 @@ def parts(t, code, errs):
     many times the reply was verified. code is the spliced reply, and errs its errors."""
     base = D.PRELUDE + t["preamble"]
     line_starts = lambda c: [m.start() - len(base) for m in re.finditer("^", base + c, re.M)]
+    lemmas = {m.group(4) for x in base.split("\n") if (m := DECL.match(x)) and (m.group(3) == "lemma" or "ghost" in m.group(2))}
     gone, mine, runs = set(), False, 1
-    for k in range(ROUNDS):
+    for k in range(ROUNDS + 1):
         if k:
             errs, runs = verify(base + code), runs + 1
-        if not errs or (items := model(code, t["name"])) is None:
+        if not errs or k == ROUNDS or (found := model(code, t["name"], lemmas)) is None:
             break
+        items, text = found
         found = {owner(items, e, line_starts(code)) for e in errs}
-        if None in found:  # a failure that costs every part
-            break
-        code = drop(code, found, items)
+        if k == ROUNDS - 1 and None not in found:  # the fallback: every proof statement and invariant left goes too
+            found |= {it for it in items if it[0] in ("stmt", "invariant")}
+        if None in found or not same_program(new := drop(code, found, items), drop(text, found, items, 4)):
+            break  # a failure that costs every part, or a drop that isn't where the printing has it
+        code = new
         gone |= {it[1] for it in found if it[0] == "task"}
         mine |= any(it[0] != "task" for it in found)
-    else:
-        rest = [it for it in model(code, t["name"]) or () if it[0] in ("stmt", "invariant")]
-        code, mine = drop(code, rest, rest), mine or bool(rest)
-        errs, runs = verify(base + code), runs + 1
     n = sum(1 for k, _ in D.items(t["signature"])[0]["clauses"] if k == "ensures")
     return [not errs and k not in gone for k in range(n)] + [not errs and not mine], runs
 
@@ -326,8 +355,9 @@ def score(t, code, key, split=S.SPLIT):
     split = S.load(split)
     S.check_secret(key, split)
     found = (h.tool_version(["dafny", "--version"]), h.tool_version(["z3", "--version"]))
-    if found != (VERSION, SOLVER):
-        raise RuntimeError(f"Dafny and its solver are {found}, not the pinned {(VERSION, SOLVER)}")
+    found += ("python " + ".".join(platform.python_version_tuple()[:2]),)
+    if found != (VERSION, SOLVER, TARGET):
+        raise RuntimeError(f"Dafny, its solver and the target are {found}, not the pinned {(VERSION, SOLVER, TARGET)}")
     src, stem = t["port"].split("/")[1:]
     port = h.load_b17_task(h.POOL / src / f"{stem}.b17", 1, f"pool/{src}")
     frozen = syntax.parse(port["frozen"].encode(), 1)
@@ -337,13 +367,13 @@ def score(t, code, key, split=S.SPLIT):
            "port_spec_sha256": spec_sha, "spec_sha256": h.sha(D.PRELUDE + t["preamble"] + t["signature"]),
            "inputs_sha256": h.sha(repr([R.a.py(args) for args, _ in cases])),
            "verifier": {"dafny": VERSION, "solver": SOLVER, "seeds": D.SEEDS, "resource_limit": h.RESOURCE_LIMIT,
-                        "options": [D.REFRESH, *h.DAFNY[2:]]},
+                        "options": [D.REFRESH, *OPTIONS, *h.DAFNY[2:]]},
            "target": f"python {platform.python_version()}",
            "machine": f"{platform.platform()} {platform.machine()}, {os.cpu_count()} cores"}
     found = None if code is None else layout(code)
     if found is None:
         return out | {"reward": 0.0}
-    lines, reply = found[0], splice(t, code, found)
+    lines, reply = found[1], splice(t, code, found)
     if reply is None or h.violations(code) or any((m := DECL.match(x)) and body(lines, k) is None for k, x in enumerate(lines)):
         return out | {"reward": 0.05}
     text = D.PRELUDE + t["preamble"] + reply

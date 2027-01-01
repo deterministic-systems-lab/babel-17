@@ -134,6 +134,27 @@ with tempfile.TemporaryDirectory() as d:
     finally:
         D.TIME = time
     assert got["reward"] == 0.80 and {w[1] for w in got["triage"]} == {"limit"}, got
+    # A module named as one of Python's doesn't stand in for it, so the run goes on and is judged.
+    got = score(weak, "module fractions { }\n" + RF_SIG + "{ result := []; }")
+    assert got["reward"] == 0.0, got
+
+    # Where the printer moves a declaration, the task's contract still goes on the top-level method: a copy
+    # of it inside an empty type doesn't take it, so the real one keeps its own header and fails to splice.
+    real = "method remove_front(a: (vec<i64>)) returns (result: (vec<i64>))\n  requires (false)\n{\n  result := remove_front(a);\n}\n"
+    decoy = ("newtype Void = x: int | false witness * {\n  const q := (1)\n  method remove_front(a: vec<i64>) returns "
+             "(result: vec<i64>)\n    requires false\n  {\n    result := remove_front(a);\n  }\n  static ghost method z() { }\n}\n")
+    assert RD.splice(RF, decoy + real, RD.layout(decoy + real)) is None
+    # The harness reads an attribute as Dafny does, so {:trigger'"'X"} hides no expect.
+    assert score(SQ, SQ_SIG + '{\n  assert {:trigger\'"\'X"} true; expect n >= 0; // "\n  result := 0;\n}')["reward"] == 0.05
+    # assert' is a name, and assigning it is compiled code, not an assert to drop.
+    got = score(SQ, SQ_SIG + "{\n  var assert': i64 := 0;\n  assert' := n + 0x7fff_ffff_ffff_ffff;\n  result := 0;\n}")
+    assert close(got, 0.20), got
+    # A warning doesn't fail a reply, and an allowed attribute on the posed method keeps it the posed method.
+    assert score(RF, "class C { var f: int; }\n@IsolateAssertions\n" + RIGHT)["reward"] == 0.90
+    # A call to the preamble's lemma is a proof statement, and so is a ghost :| that assigns.
+    items, _ = RD.model(RF_SIG + "{\n  ghost var k := 0;\n  assert true by { k :| k == 1; }\n  pre(a);\n  result := a[1..];\n}\n",
+                        "remove_front", {"pre"})
+    assert [it[1] for it in items if it[0] == "stmt"] == ["assert", "such", "call"], items
 
     # Replies written in both languages for the same task, each scored by both rewards. Where they differ,
     # the difference is one D128 lists, as its reason says.

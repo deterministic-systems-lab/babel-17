@@ -172,9 +172,9 @@ SAFE_ATTRIBUTES = {"trigger", "induction", "fuel", "opaque", "isolate_assertions
 # Verbatim strings (@"...", with "" as the escape) come before ordinary ones. Block comments
 # nest, as Dafny's do, so violations() reads them itself: without that, `/* /* */ // */ assume`
 # hid a live assume.
-# ponytail: an identifier like x'a' can look like a char literal, so some legal code is
-# falsely flagged; a real Dafny lexer fixes it if that ever bites.
-TOKEN = re.compile(r'//[^\n]*|@"(?:""|[^"])*"|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])\'|.', re.S)
+# Identifiers come first, as ' and ? may go on with one, so {:trigger'"'X"} is an attribute trigger' and a
+# string, as Dafny reads it, not a char literal and a string that runs on to hide what follows.
+TOKEN = re.compile(r'[A-Za-z_][\w\'?]*|//[^\n]*|@"(?:""|[^"])*"|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])\'|.', re.S)
 AXIOM_WARNING = re.compile(r"has no \{:axiom\} annotation|bodyless")
 
 
@@ -307,7 +307,7 @@ def violations(code):
         i += len(t)
     bare = "".join(out)
     found = [k for k, rx in BANNED.items() if re.search(rx, bare)]
-    attrs = re.findall(r"\{:\s*(\w+)|(?<![\w@])@\s*([A-Za-z]\w*)", bare)
+    attrs = re.findall(r"\{:\s*([\w'?]+)|(?<![\w@])@\s*([A-Za-z][\w'?]*)", bare)
     return found + sorted({f"{{:{a}}}" if a else f"@{b}" for a, b in attrs if (a or b) not in SAFE_ATTRIBUTES})
 
 

@@ -106,7 +106,7 @@ REVIEWED = {
 
 DRIVER = r'''
 import json, signal, sys, time
-sys.path.insert(0, sys.argv[1])
+sys.path.append(sys.argv[1])  # last, so a module of the program's can't stand in for one of Python's
 results = open(sys.argv[2], "w")  # not stdout, which the program may print to
 sys.setrecursionlimit(100_000)
 import _dafny, module_
@@ -289,7 +289,7 @@ def run(text, cases, timeout, pre=None, undecided=()):
     """Each case, {"fn", "args", "n"}, called in text compiled to Python: {"ok": its n results,
     "time"}, or why not. Dafny's errors instead, if text doesn't compile."""
     with tempfile.TemporaryDirectory() as d:
-        errs, _ = dafny("translate py", text, "--no-verify", "--include-runtime", "-o", f"{d}/task", d=d)
+        errs, _ = dafny("translate py", text, "--no-verify", "--allow-warnings", "--include-runtime", "-o", f"{d}/task", d=d)
         if errs:
             return errs
         (Path(d) / "drive.py").write_text(DRIVER)

@@ -18,6 +18,9 @@ assert h.violations('method M() { var s := @"\\"; assume false; var t := ""; }')
 assert h.violations("method M() { r := 0; /* /* */ // */ assume {:axiom} false; }") == ["assume", "{:axiom}"]
 assert h.violations("method M() { /* // */ assume false; }") == ["assume"]
 assert h.violations("/* a /* nested */ assume */ method M() {}") == []
+# An attribute name may end in ', which doesn't start a char literal that hides the line's expect.
+assert h.violations('method M() { assert {:trigger\'"\'X"} true; expect false; // "\n}') == ["expect", "{:trigger'}"]
+assert h.violations("method M() { var x'a' := 'a'; }") == []
 # Allowed attributes, comments and old@label are fine.
 assert h.violations("lemma {:induction xs} L(xs: seq<int>) {} // {:axiom} @Axiom\n"
                     "method M() { label L: assert old@L(true); }") == []
