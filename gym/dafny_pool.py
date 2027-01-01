@@ -106,7 +106,7 @@ REVIEWED = {
 
 DRIVER = r'''
 import json, signal, sys, time
-sys.path.insert(0, sys.argv[1])
+sys.path.append(sys.argv[1])  # last, so a module of the program's can't stand in for one of Python's
 results = open(sys.argv[2], "w")  # not stdout, which the program may print to
 sys.setrecursionlimit(100_000)
 import _dafny, module_
@@ -248,8 +248,8 @@ def same_type(a, b):
 
 
 def dafny(cmd, text, *opts, d=None):
-    """Dafny's errors on text, as (line, message, source), and the closing status. A translation's
-    Python lands in d/task-py."""
+    """Dafny's errors on text, as (line, message, source, its related locations as (line, column), column),
+    and the closing status. A translation's Python lands in d/task-py."""
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(d or tmp) / "task.dfy"
         f.write_text(text)
@@ -263,11 +263,14 @@ def dafny(cmd, text, *opts, d=None):
             continue
         if j.get("type") == "diagnostic" and j["value"]["severity"] == 1:
             v = j["value"]
-            errs.append((v["location"]["range"]["start"]["line"], v["defaultFormatMessage"].split("\n")[0], v["source"]))
+            at = v["location"]["range"]["start"]
+            errs.append((at["line"], v["defaultFormatMessage"].split("\n")[0], v["source"],
+                         tuple((r["location"]["range"]["start"]["line"], r["location"]["range"]["start"]["character"])
+                               for r in v.get("relatedInformation") or ()), at["character"]))
         elif j.get("type") == "status":
             status = j["value"]
     if p.returncode and not errs and not re.search(r"(?<!\d)0 errors|did not attempt verification", status):  # a bad option, say
-        errs.append((0, (p.stdout + p.stderr).strip()[-200:], "Dafny"))
+        errs.append((0, (p.stdout + p.stderr).strip()[-200:], "Dafny", (), 0))
     return errs, status
 
 
@@ -286,13 +289,13 @@ def run(text, cases, timeout, pre=None, undecided=()):
     """Each case, {"fn", "args", "n"}, called in text compiled to Python: {"ok": its n results,
     "time"}, or why not. Dafny's errors instead, if text doesn't compile."""
     with tempfile.TemporaryDirectory() as d:
-        errs, _ = dafny("translate py", text, "--no-verify", "--include-runtime", "-o", f"{d}/task", d=d)
+        errs, _ = dafny("translate py", text, "--no-verify", "--allow-warnings", "--include-runtime", "-o", f"{d}/task", d=d)
         if errs:
             return errs
         (Path(d) / "drive.py").write_text(DRIVER)
         req = {"cases": cases, "timeout": timeout, "pre": pre or {}, "undecided": list(undecided)}
         try:
-            p = subprocess.run([sys.executable, "-I", f"{d}/drive.py", f"{d}/task-py", f"{d}/results"], input=json.dumps(req),
+            p = subprocess.run([sys.executable, "-I", "-S", f"{d}/drive.py", f"{d}/task-py", f"{d}/results"], input=json.dumps(req),
                                capture_output=True, text=True,
                                timeout=min(60 + 2 * timeout * len(cases), 10**6))  # poll() takes at most 2^31 ms
             why = p.stderr.strip()[-200:]
@@ -567,7 +570,7 @@ def check4(t, port, frozen, ref, spec, spec_sha):
         if not outs or not isinstance(outs[0], tuple):
             break
         spans = items(text)
-        bad = {it["name"] for line, _, _ in outs for it in spans if it["lines"][0] <= line <= it["lines"][1]}
+        bad = {it["name"] for line, *_ in outs for it in spans if it["lines"][0] <= line <= it["lines"][1]}
         if not bad or bad <= undecided:
             return {"pass": False, "errors": [e[1] for e in outs][:5]}
         undecided |= bad
@@ -619,8 +622,8 @@ def check5(t, port, frozen, spec):
     base = PRELUDE + t["preamble"] + "\n"
     errs, _ = dafny("verify", base + "\n".join(methods), "--error-limit", "0", *h.DAFNY[2:])
     spans = items(base + "\n".join(methods))
-    failed = {it["name"] for line, _, _ in errs for it in spans if it["lines"][0] <= line <= it["lines"][1]}
-    if any(source != "Verifier" for _, _, source in errs):  # one that doesn't resolve stops the rest's verifying
+    failed = {it["name"] for line, *_ in errs for it in spans if it["lines"][0] <= line <= it["lines"][1]}
+    if any(e[2] != "Verifier" for e in errs):  # one that doesn't resolve stops the rest's verifying
         return {"pass": False, "tried": len(methods), "errors": [e[1] for e in errs if e[2] != "Verifier"][:5]}
     verifies = [m for k, m in enumerate(methods) if f"{name}_trivial_{k}" not in failed and not failing_seeds(base + m)]
     return {"pass": not verifies, "tried": len(methods), "verifies": verifies[:1]}
@@ -652,7 +655,7 @@ def entry(t, key, split):
     out[1] = check1(t, frozen, spec)
     bad = failing_seeds(PRELUDE + t["preamble"] + t["solution"])
     errs = dafny("verify", PRELUDE + t["preamble"] + t["solution"], *h.DAFNY[2:])[0] if bad else []
-    out[2] = {"pass": not bad, "failing_seeds": bad, "errors": [f"line {line - PRELUDE.count(chr(10))}: {m}" for line, m, _ in errs][:5]}
+    out[2] = {"pass": not bad, "failing_seeds": bad, "errors": [f"line {line - PRELUDE.count(chr(10))}: {m}" for line, m, *_ in errs][:5]}
     out[3] = check3(t, port, frozen, key, split, spec_sha, n)
     out[4] = check4(t, port, frozen, ref, spec, spec_sha)
     out[5] = check5(t, port, frozen, spec)

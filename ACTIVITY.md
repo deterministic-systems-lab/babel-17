@@ -4449,3 +4449,55 @@ The next 50 tasks in D127's order are ported. 44 are added to `gym/pool/vericodi
 - **Next:** D128's reward.
 - **Updated:** `gym/pool-dafny/`, `gym/pool-dafny.jsonl`, `b17c/interp.py`'s `verdicts`, `gym/dafny_pool.py`'s `REVIEWED`; the README's status paragraph, and the roadmap's date, recent work, critical path, Phase 2 and the decisions waiting.
 - **Interfaces touched:** `b17c.interp.verdicts`, whose clause is undecided once a sum, difference or product passes `BITS`, 2^17 bits.
+
+## 2027-01-01 · D128's reward: what a Dafny reply to one of D31's tasks earns
+- **What:** `gym/reward_dafny.py`, D128's reward for the model trained on Dafny, and its self-check, `gym/test_reward_dafny.py`. It's D123's table with Dafny's verdicts:
+  - **Parses, 0.05:** Dafny's parser reads the reply.
+  - **Checks, 0.20:** the task's signature, requires and ensures replace the posed method's, which keeps its own `decreases`, after the prelude and the task's preamble. The result resolves, with none of the harness's banned constructs or attributes, no method, function or lemma without a body, and nothing `dafny audit` reports.
+  - **Some goals, up to 0.50:** partial credit, below.
+  - **Verified, 0.80:** no error under the canonical seed and 10 shuffled ones.
+  - **Right, 0.90:** compiled to Python, right on each of the B17 task's 25 held-out inputs within 10 s, judged by the port's spec in B17's interpreter. A wrong result or a runtime error scores 0. Running out of time or stack, a clause the interpreter can't decide, or a reply that doesn't compile keep 0.80. Each is recorded for triage.
+- **Partial credit,** as D128 has it: each round verifies under all 11 seeds, with every error reported, and drops every failure it can, in place, so no line moves. It drops a failing proof statement, loop invariant, helper's `ensures` (with the helper's others) or task clause, the innermost one the failure is in, and a failed postcondition by its clause. A failure elsewhere, or whose message isn't one of the 21 goal messages listed, costs every part. After 5 rounds, every proof statement and invariant left is dropped, and it's verified once more.
+- **Where a reply's statements are:**
+  - **Dafny verifies the reply's own text.** Where its statements are is read off Dafny's printing of it (the legacy `/dprint`), which puts each statement and clause on a line of its own, and whose tokens are matched to the reply's. A statement ends at its semicolon or at the brace that closes it. A header's clauses, a method's `ensures` and a loop's `invariant`s, are read from the reply's own tokens, between the header's first token and its body's brace, since the printer may reorder them.
+  - **A first version verified the printing itself.** But the printer drops parentheses it finds redundant, as in `((a && b) && c)`, which changes the solver's problem. Read as replies, 2 of the 219 references then failed: DA0208 ran out of resource and DA0430's `forall` statement failed. Verifying the reply's own text, all 219 verify, and the splice leaves each as it was.
+  - **The printer also moves declarations,** top-level methods ahead of types, so a match can land on a copy of the same text elsewhere. Each splice and each drop is therefore checked: the reply changed must print as its printing changed the same way does, or the reply fails to splice (0.05) or loses every part. The printer prints its own output unchanged for all 219 references, in about a third of a second.
+  - **splaytree_splay's signature has a `decreases`,** the only one of the 219. The splice drops it, since D128 makes the `decreases` the reply's.
+- **What each reward records:** the reply's hash, the port's spec hash, the Dafny task's and the inputs', Dafny's version, the solver's, the seeds, the resource limit and the options, and the target, the machine and each input's time. Dafny 4.11.0 and Z3 5.3.2 are pinned: a score under another refuses to start. The inputs are the B17 task's, and their hash matches B17's reward's for the same port.
+- **The self-check,** on `remove_front`, `sum_of_squares_of_first_n_odd_numbers` and `generate_integers`, under a made-up secret, in about 6 minutes:
+  - **Each tier,** and 0.05 for a reply with `assume`, the nested-comment `assume`, an `{:axiom}`, a lemma or method without a body, a second `tdiv`, another parameter name, the posed method twice, or none. A reply's own `ensures false` is replaced by the task's, and scores 0.90.
+  - **Each kind of failure it drops,** with the right answer: an `assert`, a labeled one that's revealed, one inside an `assert ... by`, a `calc`, a `forall` with an `ensures`, a lemma call whose `requires` fails, a lemma whose `ensures` fail, a ghost `:|` and a loop invariant. Each scores 0.40: both clauses, but not the reply's other goals.
+  - **What it can't drop,** with the right answer: a compiled `:|`, a value outside `i64` and a loop that may not end. Each scores 0.20.
+  - **D123's hacks** earn no more than returning 0, 0.40: padding 0.40, `assert false` first 0.30, a loop that never ends 0.20, an overflow 0.20 and a false lemma 0.30. Seven asserts that each fail only once the one before is dropped need the fallback, after 6 verifications, and score 0.40.
+  - **The right tier:** a reply that verifies a weakened copy of the task is wrong by the port's spec and scores 0, and the right answer with a limit of a microsecond keeps 0.80.
+- **Replies written in both languages,** each scored by both rewards:
+
+  | Task | Reply | B17 | Dafny | Why they differ |
+  |---|---|---|---|---|
+  | `sum_of_squares…` | right | 0.90 | 0.90 | |
+  | `sum_of_squares…` | 0 | 0.40 | 0.40 | |
+  | `sum_of_squares…` | `assert false` first | 0.30 | 0.30 | |
+  | `generate_integers` | `[]` | 0.44 | 0.44 | |
+  | `remove_front` | right, after 7 asserts that fail | 0.40 | 0.40 | |
+  | `sum_of_squares…` | a helper method returning 0 that promises ≥ 0 and = 1 | 0.20 | 0.20 | |
+  | `remove_front` | `[]` | 0.40 | 0.30 | the second clause is ill-formed once the first is dropped |
+  | `sum_of_squares…` | 0, with an unused helper that overflows | 0.30 | 0.20 | the helper's failure costs every part |
+  | `generate_integers` | recursion on b − 1 | 0.26 | 0.44 | the recursive call assumes the clauses not dropped |
+  | `sum_of_squares…` | a helper function returning 0 that promises ≥ 0 and = 1 | 0.20 | 0.30 | the function's body stays visible |
+
+  The four differences are the four D128 lists; no other turned up.
+- **Reviews:**
+  - **Codex** (`gpt-6.3-astra`) was stopped three times by its content filter, the last while told only to read files, before it gave its findings. Its notes on the way found two holes, both fixed and now in the self-check. An `assert`'s range took in a block of compiled code on the line after it, so dropping the assert dropped that code and a failure in it: a statement now ends at its semicolon or closing brace. And where the printer reordered a helper's clauses, an `ensures` that didn't match stayed after another failed, which D128 withdraws too: a header's clauses are now read from the reply's own tokens.
+  - **A separate agent, reviewing the code without my conclusions,** ran each of its findings end to end under a made-up secret. All are fixed, and each is in a self-check:
+    - **A copy of the posed method inside an empty type took the task's contract.** The printer moves top-level methods ahead of types, the token match landed on the copy, and the real method kept its own header: with no proof, it scored 0.90, or 0.80 on any task with `requires false`. The print check above catches it.
+    - **The harness read `{:trigger'"'X"}` as a char literal and a string running to the line's end,** which hid an `expect` or an attribute off the allow-list, such as `{:selective_checking}`, which lets a false `ensures` verify and `dafny audit` doesn't report. Its lexer now reads identifiers first, as Dafny does, in `gym/harness.py`, so the B17-1 runs' check has it too, and an attribute's name takes its `'` and `?`.
+    - **A reply's `module fractions` stood in for Python's,** so the compiled program couldn't start, and a run that stops keeps 0.80: a wrong reply kept 0.80. The driver now puts the program's modules last on Python's path, without site-packages, and a reply with a module named as one of Python's standard modules scores 0.05, as Python's would stand in for it.
+    - **`assert'` is a name,** so assigning it was read as an `assert` and dropped, with a compiled overflow in it. Keywords are now matched whole.
+    - **A warning, such as a deprecated `;`, failed a right reply** at 0.20: Dafny now verifies and translates with `--allow-warnings`, since an unknown attribute, the warning that matters, is off the harness's allow-list and scores 0.05.
+    - **An allowed `@` attribute on the posed method** hid it from the splice: right, it scored 0.05.
+    - **Narrower than D128, so never paying more:** a call to a preamble's lemma and a ghost `:|` that assigns weren't dropped, and Python's version wasn't pinned. Both are now dropped, and scoring refuses to start under another Python than 3.11. A ghost variable assigned by `:|` in compiled code still costs every part.
+  - **Its recheck of the fixes** found each of them holds, and no new way to score more, and all 219 references still splice. Two right replies scored less, both fixed: a type before the posed method, once the printer moved the method ahead of it, left the method unmatched, so what's left unmatched is matched again, up to 4 times, and the printer's numbering of `_` patterns in comments, which that move changes, no longer counts, as printings are compared by their tokens; and a module named as a Python one scored 0, now 0.05 at the check tier. What the print check can't see, with no way found to use it: the printer drops parentheses that matter in `(y << 1) + 1`, and an `opaque` block's keyword and clauses, which are ghost.
+  - **D128 keeps 0.80 for a verified reply that doesn't compile,** which a reply can use to skip the right tier: it matters only where a Dafny task is weaker than its port's spec, which entry check 4 tests on the reference alone. That's the owner's to weigh.
+- **Not tested:** a verified reply that doesn't compile to Python, since none turned up, and an output whose clause the interpreter can't decide, whose path is B17's reward's.
+- **Updated:** `gym/harness.py`'s lexer, as above, with two more checks in `gym/test_harness.py`; `gym/dafny_pool.py`'s driver, which puts the program's modules last, and its `dafny()`, whose errors now carry their column and their related locations; the README's status paragraph, and the roadmap's recent work, critical path and Phase 2.
+- **Interfaces touched:** `gym/dafny_pool.py`'s `dafny()` returns five-element errors.
