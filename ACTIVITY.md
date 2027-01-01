@@ -4418,3 +4418,34 @@ The next 50 tasks in D127's order are ported. 44 are added to `gym/pool/vericodi
 - **Next:** the other 65, all vericoding's, then the reward.
 - **Updated:** `gym/pool-dafny/`, `gym/pool-dafny.jsonl`, `gym/dafny_pool.py`'s driver, `run()` and `REVIEWED`; the README's status paragraph, and the roadmap's date, recent work, critical path, Phase 2 and the decisions waiting.
 - **Interfaces touched:** none.
+
+## 2027-01-01 · D128's fourth batch: the last 65 Dafny tasks, so all 219 of the pool's tasks have one
+- **What:** the last 65 of vericoding's tasks in ID order, DD0464 to DV0186, posed in Dafny. All 65 enter under the secret, so every one of the pool's 219 tasks has a Dafny task, and all 219 enter. The batch stacks on the third's pull request.
+- **How:** as the third batch, with 13 agents of five tasks each. The agents' seed runs pushed the machine's load to about 140 on 12 cores, so from then on seed runs took turns in three slots and `--try` runs in six. Each task was brought over once it entered under a made-up key, or once the only comparisons left were ones a side can't decide, read against the port. Then all 65 ran under the secret, in `gym/pool-dafny.jsonl`.
+- **A bound on a product's size in check 4's B17 verdicts,** in `b17c/interp.py`:
+  - **Why:** steps don't count an integer's size. DH0108's `requires` holds a `factorial` of every i below a drawn n, and its run under the secret reached 6.3 GB on an n near 10^6 before it was stopped.
+  - **The bound:** in `verdicts`, a `+`, `-` or `*` whose result passes 2^17 bits is a limit, so its clause is undecided. It holds in the run D126 starts for a sequence's range too. DH0108's clause is now undecided at n = 10^6 in 0.5 s and 142 MB.
+  - **A first try,** a CPU timer of 30 s a clause, was replaced after Codex's review: the timer's exception could escape its handler or leave it armed, and a timer differs between machines. Codex's review of the bound found that D126's run for a sequence's range didn't carry it, which is fixed, and that a multiset sum isn't bounded, which no port uses.
+  - **What it changes:** nothing in a task that entered before. Check 4's B17 side, rerun with no bound on 36 entered tasks, the 31 whose ports multiply in a recursive ghost function and five others, reaches at most 43,477 bits, in DA0089.
+- **The choices D128 leaves to a task, as the agents made them:**
+  - **`tdiv` and `tmod`** in nine, wherever a dividend may be negative: `tmod` in DS0029, DH0070, DH0087, DH0102, DV0059, DV0104 and DV0106, `tdiv` in DV0083, and both in DH0125. DH0125's fifth `ensures` and DV0119 keep `%` where no dividend is negative.
+  - **A `requires` on a `seq` constructor's index** in DH0087. DH0037's constructor takes a `nat` instead, since check 1 refuses a `requires` in a signature's lambda.
+  - **A ghost function that calls itself twice with the same arguments binds the call once, with `var`,** in DV0061's `max_left` and `max_right` and DH0009's `max_up_to`.
+  - **What a caller's well-formedness needs:** no ghost function `ensures` and no preamble lemma in this batch.
+  - **A bound the port's clause already holds,** so check 4 can compile it: DH0137's `exists`, which `has_decrease_at` bounds. Seven carry a `{:trigger}`, without which Dafny's warning stops the clause compiling: DH0042, DH0064, DH0108, DV0007, DV0060, DV0100 and DV0136. Each names terms already in its clause but DH0042's, which also names `l[k]`, a term its first `requires` doesn't use, so that the trigger covers k. A trigger changes no meaning. DH0163's `iset` of four values is a set.
+  - **Only the port's first spec is posed:** DT0550's `insert_sorted`, DV0008's `digit_sum`, DH0062's `check_prime`, DH0104's `odd_digits_only`, DH0111's `rot_sorted`, DH0024's `count_of`, DV0057's `check_ugly` and DH0125's `sort_dedup` are the reference's.
+- **Clauses left to review,** 6 in 4 tasks, each read against its port:
+  - **a quantifier over every sequence,** which Dafny can't compile: DV0042's bound on every subset's product, its greatest product and its witness;
+  - **out of steps for B17's interpreter:** DH0102's `forall`s over x to y, for y near 2^63;
+  - **too deep for B17's interpreter:** DV0057's `ugly_below`, for results past 1,000;
+  - **past the bound on a product's size:** DH0108's factorials, for a drawn n far past 20.
+- **Under the secret:** check 4 compares 176 to 1,533 inputs a task. Most pass all five checks in a few minutes. DH0005 takes 9 hours 52 minutes, with 27,036 outputs on 999 inputs, DH0101 2 hours 45 minutes and DH0040 51 minutes; which check takes the time isn't measured. Two keep few valid inputs, since most drawn n make a product leave `i64`: DH0108 11 of 197 and DV0087 11 of 176.
+- **What the agents found in the ports,** none of which keeps a task out: several state more than their sources, as D127 has them do. DV0042's source states less, and DV0056's lacks its port's `requires` that one sequence lies in another. DH0040's source solution decodes wrongly, where its port's is right. DH0125's source solution has `decreases *`, and DH0133's calls a ghost function from compiled code. DH0042's k says only that an index after j exists.
+- **Proofs:** six references first failed some of the 11 seeds: DS0029's, DT0550's, DH0072's, DV0119's, DH0009's and DH0125's. Each was split into smaller lemmas and now verifies under all 11.
+- **Reviews:**
+  - **Codex's review** (`gpt-6.3-astra`) of all 65 against their ports, told not to read the secret, in four parts: no problem found, and each review entry's reason holds. Its reviews of the harness change are above.
+  - **Ponytail** found nothing to cut in the harness change.
+- **Tests:** `gym/test_dafny_pool.py` passes.
+- **Next:** D128's reward.
+- **Updated:** `gym/pool-dafny/`, `gym/pool-dafny.jsonl`, `b17c/interp.py`'s `verdicts`, `gym/dafny_pool.py`'s `REVIEWED`; the README's status paragraph, and the roadmap's date, recent work, critical path, Phase 2 and the decisions waiting.
+- **Interfaces touched:** `b17c.interp.verdicts`, whose clause is undecided once a sum, difference or product passes `BITS`, 2^17 bits.

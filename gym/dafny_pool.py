@@ -95,6 +95,13 @@ REVIEWED = {
     "pool-dafny/vericoding/DA0609": {"ensures 1": "compiled, binomial calls itself on two different pairs, over 2 s "
                                                   "from k near 24"},
     "pool-dafny/vericoding/DA0662": {"ensures 1": SEQS, "ensures 2": SEQS},
+    "pool-dafny/vericoding/DH0102": {"ensures 0": "B17's interpreter runs out of steps on the foralls over x to y for y "
+                                                  "near 2^63"},
+    "pool-dafny/vericoding/DH0108": {"requires 1": "B17's interpreter passes its bound on a product's size on the "
+                                                   "factorials of a drawn n far past 20"},
+    "pool-dafny/vericoding/DV0042": {"requires 1": SEQS, "ensures 1": SEQS, "ensures 2": SEQS},
+    "pool-dafny/vericoding/DV0057": {"ensures 2": "B17's interpreter runs out of depth on ugly_below for results past "
+                                                  "1000"},
 }
 
 DRIVER = r'''
